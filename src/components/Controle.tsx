@@ -54,6 +54,7 @@ import {
   ChevronDown,
   ChevronRight,
   AlertTriangle,
+  Palette,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { rtdb as db } from "../firebase";
@@ -329,6 +330,7 @@ const DESTINOS_OPCOES = [
 
 const ROUTE_USAGE_KEY = "pre_alerta_route_usage";
 const TRANSP_USAGE_KEY = "pre_alerta_transp_usage";
+const CUSTOM_ORIGENS_KEY = "pre_alerta_custom_origens";
 
 const DEFAULT_ROUTE_WEIGHTS: Record<string, number> = {
   "SANTA LUZIA/MG x GUARULHOS/SP": 100,
@@ -1064,6 +1066,25 @@ export default function Controle({ onBack }: ControleProps) {
 
   const [isColumnConfigOpen, setIsColumnConfigOpen] = useState(false);
 
+  const EMAIL_TEMPLATE_KEY = "pre_alerta_email_template";
+  const [emailTemplate, setEmailTemplate] = useState<"grafite" | "carmim" | "clean">(() => {
+    try {
+      const saved = localStorage.getItem(EMAIL_TEMPLATE_KEY);
+      if (saved === "grafite" || saved === "carmim" || saved === "clean") return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return "grafite";
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EMAIL_TEMPLATE_KEY, emailTemplate);
+    } catch {
+      // ignore storage errors
+    }
+  }, [emailTemplate]);
+
   const moveColumnTable1 = (index: number, direction: 'left' | 'right') => {
     const newOrder = [...table1ColumnOrder];
     const targetIndex = direction === 'left' ? index - 1 : index + 1;
@@ -1384,6 +1405,40 @@ export default function Controle({ onBack }: ControleProps) {
   const [customTransportadoras, setCustomTransportadoras] = useState<string[]>([]);
   const [newTranspName, setNewTranspName] = useState("");
   const [isAddingTransp, setIsAddingTransp] = useState(false);
+  const [customOrigens, setCustomOrigens] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(CUSTOM_ORIGENS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newOrigemName, setNewOrigemName] = useState("");
+  const [isAddingOrigem, setIsAddingOrigem] = useState(false);
+  const [origemAddError, setOrigemAddError] = useState("");
+
+  useEffect(() => {
+    try {
+      const origensRef = ref(db, "controle_pgr_custom_origens");
+      const unsub = onValue(origensRef, (snapshot) => {
+        const val = snapshot.val();
+        if (Array.isArray(val)) {
+          const cleaned = val
+            .map((v) => String(v || "").trim().toUpperCase())
+            .filter(
+              (v) => v && !ORIGEM_OPCOES.some((o) => o.toUpperCase() === v)
+            );
+          setCustomOrigens(cleaned);
+          try {
+            localStorage.setItem(CUSTOM_ORIGENS_KEY, JSON.stringify(cleaned));
+          } catch {}
+        }
+      });
+      return () => unsub();
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   // Google Sheets Export States for Iscas (matching attached user format)
   const getIscaDataStatusDefault = () => {
@@ -1625,6 +1680,16 @@ export default function Controle({ onBack }: ControleProps) {
     });
   };
 
+  const allOrigens = useMemo(
+    () => [
+      ...ORIGEM_OPCOES,
+      ...customOrigens.filter(
+        (u) => !ORIGEM_OPCOES.some((o) => o.toUpperCase() === u.toUpperCase())
+      ),
+    ],
+    [customOrigens]
+  );
+
   const allTransportadoras = [...TRANSPORTADORAS, ...customTransportadoras];
 
   const sortedTransportadoras = useMemo(() => {
@@ -1666,6 +1731,74 @@ export default function Controle({ onBack }: ControleProps) {
   const handleTableMotoristaChange = (val: string) => {
     setMotorista(val);
     setSidebarMotorista(val);
+  };
+
+  const handleOrigemChange = (newOrigem: string) => {
+    setOrigem(newOrigem);
+    if (rota1 && rota1.includes(" x ")) {
+      const parts = rota1.split(/\s*x\s*/i);
+      const firstPart = parts[0];
+      const prefixMatch = firstPart.match(/^(\s*·?\s*)/);
+      const prefix = prefixMatch ? prefixMatch[1] : "";
+      const restOfRoute = parts.slice(1).join(" x ");
+      setRota1(`${prefix}${newOrigem} x ${restOfRoute}`);
+    }
+  };
+
+  const handleAddCustomOrigem = () => {
+    const trimmed = newOrigemName.trim().toUpperCase();
+    if (!trimmed) {
+      setOrigemAddError("Informe o nome da unidade (ex: EXTREMA/MG).");
+      return;
+    }
+
+    const exists = allOrigens.some(
+      (o) => o.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      setOrigemAddError("Esta unidade já está cadastrada!");
+      return;
+    }
+
+    const updated = [...customOrigens, trimmed];
+    setCustomOrigens(updated);
+    try {
+      localStorage.setItem(CUSTOM_ORIGENS_KEY, JSON.stringify(updated));
+      set(ref(db, "controle_pgr_custom_origens"), updated);
+    } catch {}
+    handleOrigemChange(trimmed);
+    setNewOrigemName("");
+    setOrigemAddError("");
+    setIsAddingOrigem(false);
+    logAuditAction({
+      action: "ADD",
+      module: "Pré-Alerta",
+      target: `Unidade ${trimmed}`,
+      details: `Cadastrou unidade de origem personalizada "${trimmed}"`,
+    });
+  };
+
+  const handleRemoveCustomOrigem = (unitToRemove: string) => {
+    const updated = customOrigens.filter(
+      (u) => u.toUpperCase() !== unitToRemove.toUpperCase()
+    );
+    setCustomOrigens(updated);
+    try {
+      localStorage.setItem(CUSTOM_ORIGENS_KEY, JSON.stringify(updated));
+      set(
+        ref(db, "controle_pgr_custom_origens"),
+        updated.length > 0 ? updated : null
+      );
+    } catch {}
+    if (origem.toUpperCase() === unitToRemove.toUpperCase()) {
+      handleOrigemChange("SANTA LUZIA/MG");
+    }
+    logAuditAction({
+      action: "DELETE",
+      module: "Pré-Alerta",
+      target: `Unidade ${unitToRemove}`,
+      details: `Removeu unidade de origem personalizada "${unitToRemove}"`,
+    });
   };
 
   const handleAddCustomTransp = () => {
@@ -2225,7 +2358,7 @@ export default function Controle({ onBack }: ControleProps) {
     let finalOrigem = origem || "SANTA LUZIA/MG";
     if (item.origem) {
       const normOrig = item.origem.toUpperCase().trim();
-      const matchedOrig = ORIGEM_OPCOES.find(
+      const matchedOrig = allOrigens.find(
         (o) =>
           o.toUpperCase() === normOrig ||
           o.toUpperCase().includes(normOrig) ||
@@ -2430,9 +2563,9 @@ export default function Controle({ onBack }: ControleProps) {
       return `
         <td style="vertical-align: top; width: 50%; text-align: center; ${extraStyle}">
           
-          <table cellpadding="0" cellspacing="0" style="width: 75px; margin: 0 auto; border-collapse: collapse;">
+          <table cellpadding="0" cellspacing="0" style="width: 76px; margin: 0 auto; border-collapse: collapse;">
             <tr>
-              <td colspan="2" style="background-color: #002366; color: #FFFFFF; font-size: 9px; font-weight: 800; padding: 5px 0; border: 1px solid #0039a6; text-transform: uppercase; text-align: center; letter-spacing: 0.5px;">${label}</td>
+              <td colspan="2" style="background-color: #002366; color: #FFFFFF; font-size: 9.5px; font-weight: 800; padding: 4px 0; border: 1px solid #0039a6; text-transform: uppercase; text-align: center; letter-spacing: 0.4px;">${label}</td>
             </tr>
             ${grid
               .map((row) => {
@@ -2450,143 +2583,526 @@ export default function Controle({ onBack }: ControleProps) {
               .join("")}
           </table>
           
-          <p style="font-size: 11px; font-weight: 800; color: #0F172A; margin-top: 12px; text-transform: uppercase; letter-spacing: 0.5px;">${plate}</p>
+          <p style="font-size: 10.5px; font-weight: 800; color: #0F172A; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.4px;">${plate}</p>
         </td>
       `;
     };
 
-    const headerTruckImgUrl =
-      typeof window !== "undefined" && window.location?.origin
-        ? `${window.location.origin}/images/panoramic_truck_sunset.jpg`
-        : "/images/panoramic_truck_sunset.jpg";
+    const nfCombined = `${nfInicio.replace(/-/g, "") || "---"}${numCarretas === 2 && isca2 !== "SEM ISCA" && nfFim ? ` / ${nfFim.replace(/-/g, "")}` : ""}`;
+    const offlineAlertRowHtml = !pastePlanilha.trim()
+      ? `<tr><td valign="top" style="width:14px;padding:3px 6px 3px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:3px 10px;color:#C91F2D;font-weight:800;background:#FCEBEC;border:1px solid #F3BFC4;border-radius:999px;font-size:10.5px;">O SITE DAS ISCAS ESTÁ TEMPORARIAMENTE FORA DO AR.</td></tr>`
+      : "";
 
-    const htmlEmail = `
-      <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #FAF7F0; padding: 18px 20px; color: #1A1D20; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; border-radius: 12px; border: 1px solid #C5A059; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-        
-        <!-- BANNER DE CABEÇALHO PANORÂMICO CORPORATIVO (3 CORAÇÕES) COM FOTOGRAFIA DE CAMINHÃO E RODOVIA -->
-        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; background-color: #14171A; background: linear-gradient(90deg, #121417 0%, #1A1D22 35%, #24272D 60%, #181A1E 100%); border-radius: 10px; overflow: hidden; margin-bottom: 20px; border: 1.5px solid #C5A059; box-shadow: 0 4px 15px rgba(0,0,0,0.25);">
+    const esquemaHtmlBlock = ocultarNotas
+      ? ""
+      : `
+        <div style="margin-top: 16px;">
+          <p style="font-weight: 900; font-size: 11.5px; margin: 0 0 12px 0; color: #0F172A; text-transform: uppercase; border-bottom: 1.5px solid ${emailTemplate === "clean" ? "#E6E2DA" : "#EDE2CE"}; padding-bottom: 6px; letter-spacing: 0.4px;">
+            ESQUEMA DE EMBARQUE DAS ISCAS:
+          </p>
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; max-width: 780px; margin: 0 auto; gap: ${(!sidebarEmbarque1 && !sidebarEmbarque2) ? "12px" : "24px"};">
+            ${
+              sidebarEmbarque1 === "none"
+                ? ""
+                : sidebarEmbarque1
+                ? `
+                <div style="text-align: center; width: ${isPaletizado1 ? "144px" : "280px"};">
+                  <div style="background-color: #FFFFFF; border: 1px solid ${emailTemplate === "clean" ? "#E6E2DA" : "#E2E8F0"}; padding: ${isPaletizado1 ? "6px" : "10px"}; margin-bottom: ${isPaletizado1 ? "6px" : "10px"}; width: ${isPaletizado1 ? "144px" : "280px"}; height: ${isPaletizado1 ? "190px" : "355px"}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 8px;">
+                    <img src="${getEmbarqueImgSrc(sidebarEmbarque1)}" alt="Esquema" style="max-width: 95%; max-height: 95%; width: auto; height: auto; object-fit: contain; display: block; margin: auto;">
+                  </div>
+                  <p style="font-size: ${isPaletizado1 ? "10px" : "11px"}; font-weight: 800; color: #0F172A; margin: ${isPaletizado1 ? "5px" : "7px"} 0 0 0; text-transform: uppercase;">CARRETA 1: ${carreta1}</p>
+                </div>
+              `
+                : `<div style="text-align: center; width: 105px;">
+                    ${renderLadderHtml(ladder1, "ESCALA 01", carreta1, "").replace("padding-right: 15px; padding-top: 15px;", "")}
+                  </div>`
+            }
+            ${
+              numCarretas === 2
+                ? (sidebarEmbarque2 === "none"
+                  ? ""
+                  : sidebarEmbarque2
+                  ? `
+                <div style="text-align: center; width: ${isPaletizado2 ? "144px" : "280px"};">
+                  <div style="background-color: #FFFFFF; border: 1px solid ${emailTemplate === "clean" ? "#E6E2DA" : "#E2E8F0"}; padding: ${isPaletizado2 ? "6px" : "10px"}; margin-bottom: ${isPaletizado2 ? "6px" : "10px"}; width: ${isPaletizado2 ? "144px" : "280px"}; height: ${isPaletizado2 ? "190px" : "355px"}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 8px;">
+                    <img src="${getEmbarqueImgSrc(sidebarEmbarque2)}" alt="Esquema" style="max-width: 95%; max-height: 95%; width: auto; height: auto; object-fit: contain; display: block; margin: auto;">
+                  </div>
+                  <p style="font-size: ${isPaletizado2 ? "10px" : "11px"}; font-weight: 800; color: #0F172A; margin: ${isPaletizado2 ? "5px" : "7px"} 0 0 0; text-transform: uppercase;">CARRETA 2: ${carreta2}</p>
+                </div>
+                `
+                  : `<div style="text-align: center; width: 105px;">
+                      ${renderLadderHtml(ladder2, "ESCALA 02", carreta2, "").replace("padding-top: 15px;", "")}
+                    </div>`)
+                : ""
+            }
+          </div>
+        </div>
+      `;
+
+    const gerenciamentoHtmlBlock = isDescartavel
+      ? ""
+      : `
+        <hr style="border: 0; border-top: 1px solid ${emailTemplate === "clean" ? "#E6E2DA" : "#EDE2CE"}; margin: 16px 0; clear: both;">
+        <div style="background-color: ${emailTemplate === "clean" ? "#FAF9F7" : emailTemplate === "carmim" ? "#F7F3EB" : "#F8FAFC"}; border: 1px solid ${emailTemplate === "clean" ? "#E6E2DA" : emailTemplate === "carmim" ? "#C5A059" : "#E2E8F0"}; padding: 13px 16px; border-radius: 8px;">
+          <p style="font-size: 11px; font-weight: 900; color: ${emailTemplate === "clean" ? "#8E101A" : emailTemplate === "carmim" ? "#8E101A" : "#0F172A"}; margin: 0 0 6px 0; text-transform: uppercase; letter-spacing: 0.4px;">GERENCIAMENTO DE RISCO</p>
+          <p style="font-size: 10.5px; color: #334155; margin: 0 0 4px 0; font-weight: 500; line-height: 1.45;">• Ressalto a importância de encaminhar todas as iscas resgatadas para suas respectivas unidades de origem.</p>
+          <p style="font-size: 10.5px; color: #334155; margin: 0 0 4px 0; font-weight: 500; line-height: 1.45;">Agradeço antecipadamente pelo compromisso em assegurar que esses envios sejam efetuados via veículos dedicados ou postagem de maneira a evitar qualquer inconveniente em nossa operação.</p>
+          <p style="font-size: 10.5px; color: #334155; margin: 0 0 4px 0; font-weight: 500; line-height: 1.45;">A devolução dos rastreadores móveis é essencial, porém, muitos ainda não foram devolvidos prejudicando nossos processos. Por gentileza, devolvam as iscas o quanto antes para mantermos nossa excelência operacional.</p>
+          <p style="font-size: 10.5px; color: #334155; margin: 0; font-weight: 500; line-height: 1.45;">Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.</p>
+        </div>
+      `;
+
+    const renderDynamicTable1RowsHtml = (headerBg: string, headerColor: string, headerBorderColor: string, cellBorderColor: string, altRowBg: string, iscaTextColor: string) => {
+      const renderHeaderCell = (colKey: string, idx: number) => {
+        const w = table1ColumnWidths[colKey] || TABLE1_COLS[colKey]?.defaultWidth || 12;
+        const labelMap: Record<string, string> = {
+          motorista: "MOTORISTA",
+          cavalo: "CAVALO",
+          carretas: "CARRETAS",
+          isca: "N° ISCA",
+          produto: "PROD. EMBARCADO",
+          uma: "CÓD. U.M.A.",
+          destino: "DESTINO",
+          data: "DATA PARTIDA",
+        };
+        const borderRight = idx === table1ColumnOrder.length - 1 ? "border-right:none;" : `border-right:1px solid ${headerBorderColor};`;
+        const borderLeft = idx === 0 ? "" : `border-left:1px solid ${headerBorderColor};`;
+        return `<td style="width:${w}%;padding:8px 6px;border-bottom:1px solid ${headerBorderColor};${borderLeft}${borderRight}color:${headerColor};font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:0.3px;">${labelMap[colKey] || colKey.toUpperCase()}</td>`;
+      };
+
+      const renderRow1Cell = (colKey: string, idx: number) => {
+        const borderRight = idx === table1ColumnOrder.length - 1 ? "border-right:none;" : `border-right:1px solid ${cellBorderColor};`;
+        const borderLeft = idx === 0 ? "" : `border-left:1px solid ${cellBorderColor};`;
+        const isRowSpanCol = colKey === "motorista" || colKey === "cavalo" || colKey === "destino" || colKey === "data";
+        const borderBottom = numCarretas === 2 && !isRowSpanCol ? `border-bottom:1px solid ${cellBorderColor};` : "border-bottom:none;";
+        const baseStyle = `padding:9px 6px;${borderLeft}${borderRight}${borderBottom}font-weight:700;font-size:11px;letter-spacing:0.1px;color:#0F172A;text-transform:uppercase;vertical-align:middle;text-align:center;`;
+        switch (colKey) {
+          case "motorista":
+            return `<td rowspan="${numCarretas}" style="${baseStyle}">${motorista}</td>`;
+          case "cavalo":
+            return `<td rowspan="${numCarretas}" style="${baseStyle}">${cavalo}</td>`;
+          case "carretas":
+            return `<td style="${baseStyle}">${carreta1}</td>`;
+          case "isca":
+            return `<td style="${baseStyle}color:${iscaTextColor};font-weight:800;">${isca1 || "ISCA 1"}</td>`;
+          case "produto":
+            return `<td style="${baseStyle}">${produto1 || "PROD 1"}</td>`;
+          case "uma":
+            return `<td style="${baseStyle}">${uma1 || "CÓDIGO U.M.A."}</td>`;
+          case "destino":
+            return `<td rowspan="${numCarretas}" style="${baseStyle}">${destino}</td>`;
+          case "data":
+            return `<td rowspan="${numCarretas}" style="${baseStyle}">${dataEnviada}</td>`;
+          default:
+            return "";
+        }
+      };
+
+      const renderRow2Cell = (colKey: string, idx: number) => {
+        const borderRight = idx === table1ColumnOrder.length - 1 ? "border-right:none;" : `border-right:1px solid ${cellBorderColor};`;
+        const borderLeft = idx === 0 ? "" : `border-left:1px solid ${cellBorderColor};`;
+        const baseStyle = `padding:9px 6px;${borderLeft}${borderRight}font-weight:700;font-size:11px;letter-spacing:0.1px;color:#0F172A;text-transform:uppercase;vertical-align:middle;text-align:center;`;
+        switch (colKey) {
+          case "carretas":
+            return `<td style="${baseStyle}">${carreta2}</td>`;
+          case "isca":
+            return `<td style="${baseStyle}color:${iscaTextColor};font-weight:800;">${isca2 || "ISCA 2"}</td>`;
+          case "produto":
+            return `<td style="${baseStyle}">${produto2 || "PROD 2"}</td>`;
+          case "uma":
+            return `<td style="${baseStyle}">${uma2 || "CÓDIGO U.M.A."}</td>`;
+          default:
+            return "";
+        }
+      };
+
+      return `
+        <tr style="background:${headerBg};color:${headerColor};text-align:center;">
+          ${table1ColumnOrder.map((k, idx) => renderHeaderCell(k, idx)).join("")}
+        </tr>
+        <tr style="background-color:#FFFFFF;">
+          ${table1ColumnOrder.map((k, idx) => renderRow1Cell(k, idx)).join("")}
+        </tr>
+        ${
+          numCarretas === 2
+            ? `<tr style="background-color:${altRowBg};">${table1ColumnOrder.map((k, idx) => renderRow2Cell(k, idx)).join("")}</tr>`
+            : ""
+        }
+      `;
+    };
+
+    const renderDynamicTable2RowsHtml = (subHeaderBg: string, subHeaderColor: string, borderColor: string, cellBorderColor: string, iscaTextColor: string) => {
+      const colLabels: Record<string, string> = {
+        isca: "PLACA / CÓDIGO DE VENDA",
+        endereco: "ENDEREÇO APROXIMADO DA POSIÇÃO",
+        data: "DATA POSIÇÃO",
+        bateria: "BATERIA ISCA - RF",
+      };
+      const renderSub = (k: string, idx: number) => {
+        const w = table2ColumnWidths[k] || TABLE2_COLS[k]?.defaultWidth || 25;
+        const borderRight = idx === table2ColumnOrder.length - 1 ? "" : `border-right:1px solid ${borderColor};`;
+        const borderLeft = idx === 0 ? "" : `border-left:1px solid ${borderColor};`;
+        return `<td style="width:${w}%;padding:8px 7px;${borderLeft}${borderRight}border-bottom:1px solid ${borderColor};color:${subHeaderColor};font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:0.3px;text-align:center;">${colLabels[k] || k}</td>`;
+      };
+      const renderDataRow = (code: string, addr: string, dt: string, bat: string, rowBg: string) => {
+        const addrResolved = addr || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
+        const isOffline = addrResolved.includes("temporariamente fora do ar");
+        const cells = table2ColumnOrder
+          .map((k, idx) => {
+            const borderRight = idx === table2ColumnOrder.length - 1 ? "" : `border-right:1px solid ${cellBorderColor};`;
+            const borderLeft = idx === 0 ? "" : `border-left:1px solid ${cellBorderColor};`;
+            switch (k) {
+              case "isca":
+                return `<td style="padding:9px 7px;${borderLeft}${borderRight}text-transform:uppercase;font-weight:800;font-size:11.5px;color:${iscaTextColor};text-align:center;">${code}</td>`;
+              case "endereco":
+                return `<td style="padding:9px 9px;${borderLeft}${borderRight}text-align:left;text-transform:uppercase;font-weight:700;font-size:11px;line-height:1.35;color:${!pastePlanilha.trim() && !addr ? "#C91F2D" : "#0F172A"};">${addrResolved}</td>`;
+              case "data":
+                return `<td style="padding:9px 7px;${borderLeft}${borderRight}font-weight:700;font-size:11px;color:#0F172A;text-align:center;">${dt}</td>`;
+              case "bateria":
+                return `<td style="padding:9px 7px;${borderLeft}text-align:center;">${
+                  isOffline
+                    ? ""
+                    : `<span style="font-weight:700;font-size:11px;color:#16A34A;margin-right:5px;">${bat || "100%"}</span><span style="display:inline-block;width:18px;height:9.5px;border:1.3px solid #16A34A;border-radius:2px;padding:1px;vertical-align:middle;"><span style="display:block;width:${Math.min(100, parseInt(bat) || 100)}%;height:100%;background-color:#16A34A;"></span></span>`
+                }</td>`;
+              default:
+                return "";
+            }
+          })
+          .join("");
+        return `<tr style="background-color:${rowBg};border-bottom:1px solid ${cellBorderColor};">${cells}</tr>`;
+      };
+
+      return `
+        <tr style="background:${subHeaderBg};">${table2ColumnOrder.map((k, idx) => renderSub(k, idx)).join("")}</tr>
+        ${numCarretas === 2 && !!isca2DisplayCode ? renderDataRow(isca2DisplayCode, isca2Endereco, isca2Data, isca2Bateria, "#FCF9F2") : ""}
+        ${renderDataRow(isca1DisplayCode, isca1Endereco, isca1Data, isca1Bateria, "#FFFFFF")}
+      `;
+    };
+
+    const htmlEmailCarmim = `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #FAF7F0; padding: 16px 18px; color: #1A1D20; width: 100%; max-width: 1220px; box-sizing: border-box; margin: 0 auto; text-align: left; border-radius: 12px; border: 1.5px solid #C5A059;">
+        <p style="font-family: 'Segoe UI', Arial, sans-serif; font-weight: 800; color: #1A1D20; font-size: 14px; margin: 0 0 11px;">${saudacao || "Boa noite,"}</p>
+
+        <!-- ALERTA CARMIM + INFORMAÇÕES -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 14px;border:1.5px solid #C5A059;border-radius:10px;overflow:hidden;background:#F7F3EB;font-family:'Segoe UI',Arial,sans-serif;">
           <tr>
-            <!-- Coluna Esquerda: Marca e Títulos Institucionais -->
-            <td style="padding: 14px 18px; vertical-align: middle; width: 44%; background-color: #14171A;">
-              <table cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
-                <tr>
-                  <td style="vertical-align: middle; padding-right: 14px;">
-                    <div style="width: 48px; height: 48px; background: radial-gradient(circle, #D92332 0%, #9B1526 100%); border: 1.5px solid #D4AF37; border-radius: 50%; text-align: center; line-height: 46px; color: #FFFFFF; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 600; font-size: 11.5px; letter-spacing: 0.5px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">
-                      3♥C
-                    </div>
-                  </td>
-                  <td style="vertical-align: middle; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', Arial, sans-serif; -webkit-font-smoothing: antialiased;">
-                    <div style="font-weight: 600; font-size: 19px; color: #FFFFFF; text-transform: uppercase; letter-spacing: 1.4px; margin: 0; line-height: 1.15;">
-                      CENTRAL GR <span style="color: #D4AF37; font-weight: 300; margin: 0 4px;">•</span> <span style="color: #E5C158; font-weight: 500;">${origem || "SANTA LUZIA/MG"}</span>
-                    </div>
-                    <div style="font-size: 10px; font-weight: 500; color: #E5C158; text-transform: uppercase; letter-spacing: 2.8px; margin-top: 4px; line-height: 1.2;">
-                      CENTRAL DE CONTROLE
-                    </div>
-                    <div style="font-size: 9px; font-weight: 400; color: #F4F1EA; text-transform: uppercase; letter-spacing: 1.3px; margin-top: 5px; line-height: 1.3;">
-                      MONITORAMENTO INTELIGENTE <span style="color: #D4AF37; margin: 0 3px;">·</span> MAIS SEGURANÇA <span style="color: #D4AF37; margin: 0 3px;">·</span> SUA CARGA SEMPRE EM FOCO
-                    </div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-            
-            <!-- Coluna Centro: Fotografia Panorâmica de Rodovia, Montanhas e Caminhão -->
-            <td style="width: 38%; vertical-align: middle; padding: 0; text-align: center; background-color: #181A1E; overflow: hidden;">
-              <img src="${headerTruckImgUrl}" alt="Caminhão em rodovia ao pôr do sol" width="340" height="118" style="width: 100%; height: 118px; max-height: 118px; object-fit: cover; display: block; border: 0;" />
-            </td>
-
-            <!-- Coluna Direita: Frase 'Juntos fazemos mais!' com detalhes dourados -->
-            <td style="padding: 14px 18px; text-align: right; vertical-align: middle; width: 18%; background-color: #14171A; border-left: 1px solid #332E22;">
-              <div style="color: #D4AF37; font-weight: bold; font-style: italic; font-size: 15px; font-family: 'Georgia', serif; letter-spacing: 0.3px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); line-height: 1.2;">
-                Juntos fazemos mais!
-              </div>
-            </td>
-          </tr>
-        </table>
-
-        <!-- Saudação -->
-        <p style="font-family: 'Segoe UI', Arial, sans-serif; font-weight: 800; color: #1A1D20; font-size: 14px; margin: 0 0 12px; padding: 0;">${saudacao || "Boa tarde,"}</p>
-
-        <!-- FAIXA ÚNICA DE ALERTA + ORIENTAÇÕES: VERMELHO À ESQUERDA, INFORMAÇÕES À DIREITA -->
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 18px;border:1px solid #C5A059;border-radius:12px;overflow:hidden;background:#FFF9ED;font-family:'Segoe UI',Arial,sans-serif;">
-          <tr>
-            <td width="38%" valign="middle" style="width:38%;padding:16px 18px;background-color:${alertBg};background-image:linear-gradient(135deg,${alertBg},#74101A);color:${alertTextColor};border-right:2px solid #D4AF37;">
+            <td width="37%" valign="middle" style="width:37%;padding:13px 16px;background-color:${isGreenOrigem || isPurpleOrigem || isCuiabaOrigem ? alertBg : "#830E18"};background-image:${isGreenOrigem || isPurpleOrigem || isCuiabaOrigem ? `linear-gradient(135deg,${alertBg},#4B0A10)` : "linear-gradient(135deg,#A31521 0%,#830E18 55%,#5C070F 100%)"};color:${alertTextColor};border-right:3px solid #D4AF37;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                 <tr>
-                  <td width="34" valign="middle" style="width:34px;padding-right:10px;font-size:26px;line-height:1;">⚠</td>
-                  <td valign="middle" style="font-size:15px;line-height:1.25;font-weight:900;text-transform:uppercase;letter-spacing:.3px;">
+                  <td width="42" valign="middle" style="width:42px;padding-right:10px;">
+                    <div style="width:36px;height:36px;border:1.5px solid rgba(255,255,255,0.45);border-radius:8px;text-align:center;line-height:34px;font-size:18px;background:rgba(0,0,0,0.12);">⚠</div>
+                  </td>
+                  <td valign="middle" style="font-size:14px;line-height:1.25;font-weight:900;text-transform:uppercase;letter-spacing:.2px;">
                     ${(alertaResgate || "FAVOR SE ATENTAR AO RESGATE!").replace(/\n/g, "<br>")}
                   </td>
                 </tr>
               </table>
             </td>
-            <td width="62%" valign="middle" style="width:62%;padding:13px 18px;background-color:#FFF9ED;color:#211C19;">
-              <div style="font-size:12px;line-height:1.3;font-weight:900;text-transform:uppercase;margin:0 0 7px;color:#211C19;">${infoAbaixo || "Atentar às informações abaixo:"}</div>
+            <td width="63%" valign="middle" style="width:63%;padding:11px 16px;background-color:#F7F3EB;color:#211C19;">
+              <div style="font-size:11.5px;line-height:1.3;font-weight:900;text-transform:uppercase;margin:0 0 5px;color:#1A1D20;">ⓘ ${infoAbaixo || "ATENTAR ÀS INFORMAÇÕES ABAIXO:"}</div>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.45;">
-                <tr><td valign="top" style="width:16px;padding:2px 7px 2px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:2px 0;color:#211C19;">${rota1 || ""}</td></tr>
-                <tr><td valign="top" style="width:16px;padding:2px 7px 2px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:2px 0;color:#211C19;">${instrucao1 || ""}</td></tr>
-                ${!pastePlanilha.trim() ? `<tr><td valign="top" style="width:16px;padding:2px 7px 2px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:3px 7px;color:#C91F2D;font-weight:800;background:#FFF0EF;border:1px solid #FFD0CC;">O site das iscas está temporariamente fora do ar.</td></tr>` : ""}
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:1.5px 0;color:#211C19;font-weight:600;">${rota1 || ""}</td></tr>
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:1.5px 0;color:#211C19;font-weight:600;">${instrucao1 || ""}</td></tr>
+                ${offlineAlertRowHtml}
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- BLOCO CARMIM + DOURADO + TABELA 1 -->
+        <div style="border:1.5px solid #C5A059;border-radius:10px;overflow:hidden;margin-bottom:14px;background-color:#FFFFFF;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
+            <tr>
+              <td colspan="${table1ColumnOrder.length}" style="padding:0;">
+                <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;background-color:#830E18;background:linear-gradient(90deg,#740A13 0%,#9E1420 50%,#6A0811 100%);">
+                  <tr>
+                    <td style="width:33%;padding:10px 12px;border-right:1px solid rgba(255,255,255,0.22);vertical-align:middle;">
+                      <table cellpadding="0" cellspacing="0" style="width:100%;">
+                        <tr>
+                          <td style="width:30px;vertical-align:middle;padding-right:7px;">
+                            <div style="width:26px;height:26px;border-radius:50%;border:1px solid #E5C27A;background:#54070D;color:#F3D37A;text-align:center;line-height:25px;font-size:12px;">📄</div>
+                          </td>
+                          <td style="vertical-align:middle;padding-right:7px;font-size:10px;font-weight:800;color:#FFFFFF;text-transform:uppercase;white-space:nowrap;">NÚMERO DA NF:</td>
+                          <td style="vertical-align:middle;background:#2C0508;border:1px solid #D4AF37;border-radius:6px;padding:5px 9px;text-align:center;color:#FFFFFF;font-size:11.5px;font-weight:800;">${nfCombined}</td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td style="width:33%;padding:10px 12px;border-right:1px solid rgba(255,255,255,0.22);vertical-align:middle;">
+                      <table cellpadding="0" cellspacing="0" style="width:100%;">
+                        <tr>
+                          <td style="width:30px;vertical-align:middle;padding-right:7px;">
+                            <div style="width:26px;height:26px;border-radius:50%;border:1px solid #E5C27A;background:#54070D;color:#F3D37A;text-align:center;line-height:25px;font-size:12px;">🚚</div>
+                          </td>
+                          <td style="vertical-align:middle;padding-right:7px;font-size:10px;font-weight:800;color:#FFFFFF;text-transform:uppercase;white-space:nowrap;">TRANSPORTADORA:</td>
+                          <td style="vertical-align:middle;background:#2C0508;border:1px solid #D4AF37;border-radius:6px;padding:5px 9px;text-align:center;color:#FFFFFF;font-size:11.5px;font-weight:800;text-transform:uppercase;">${transportadora || "---"}</td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td style="width:34%;padding:10px 12px;vertical-align:middle;">
+                      <table cellpadding="0" cellspacing="0" style="width:100%;">
+                        <tr>
+                          <td style="width:30px;vertical-align:middle;padding-right:7px;">
+                            <div style="width:26px;height:26px;border-radius:50%;border:1px solid #E5C27A;background:#54070D;color:#F3D37A;text-align:center;line-height:25px;font-size:12px;">🏢</div>
+                          </td>
+                          <td style="vertical-align:middle;padding-right:7px;font-size:10px;font-weight:800;color:#FFFFFF;text-transform:uppercase;white-space:nowrap;">${!isValorCargaEmpty(valorCarga) ? "VALOR DA CARGA:" : "EMPRESA:"}</td>
+                          <td style="vertical-align:middle;background:#2C0508;border:1px solid #D4AF37;border-radius:6px;padding:5px 9px;text-align:center;color:#FFFFFF;font-size:11px;font-weight:800;text-transform:uppercase;">${getValorCargaFormatted(valorCarga)}</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            ${renderDynamicTable1RowsHtml("linear-gradient(180deg, #212428 0%, #141618 100%)", "#FFFFFF", "#4A505A", "#BAC4D0", "#FAF6EE", "#D92332")}
+          </table>
+        </div>
+
+        <!-- TABELA 2: PARAMETRIZAÇÃO DAS ISCAS COM CABEÇALHO CARMIM E PRETO -->
+        <div style="border:1.5px solid #C5A059;border-radius:10px;overflow:hidden;background-color:#FFFFFF;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
+            <tr>
+              <td colspan="${table2ColumnOrder.length}" style="padding:8px 13px;background-color:#830E18;background:linear-gradient(90deg,#740A13 0%,#9E1420 50%,#6A0811 100%);border-bottom:1px solid #141618;">
+                <table cellpadding="0" cellspacing="0" style="width:100%;">
+                  <tr>
+                    <td style="width:26px;vertical-align:middle;">
+                      <div style="width:22px;height:22px;background:#1A1D20;border:1px solid #E5C27A;border-radius:50%;text-align:center;line-height:20px;color:#F3D37A;font-size:11.5px;">⚙</div>
+                    </td>
+                    <td style="vertical-align:middle;padding-left:7px;color:#FFFFFF;font-weight:800;font-size:11.5px;letter-spacing:0.6px;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,0.35);">
+                      PARAMETRIZAÇÃO DAS ISCAS
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            ${renderDynamicTable2RowsHtml("linear-gradient(180deg, #212428 0%, #141618 100%)", "#FFFFFF", "#4A505A", "#BAC4D0", "#D92332")}
+          </table>
+        </div>
+
+        ${esquemaHtmlBlock}
+        ${gerenciamentoHtmlBlock}
+      </div>
+    `;
+
+    const renderCleanMiniCardsHtml = (code: string, addr: string, dt: string, bat: string) => {
+      const addrResolved = addr || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
+      const isOffline = addrResolved.includes("temporariamente fora do ar");
+      const labelMap: Record<string, string> = {
+        isca: "🏷 PLACA / CÓDIGO",
+        endereco: "📍 ENDEREÇO APROXIMADO",
+        data: "📅 DATA POSIÇÃO",
+        bateria: "🔋 BATERIA ISCA",
+      };
+      const valMap: Record<string, string> = {
+        isca: `<span style="color:#B91C1C;font-weight:900;font-size:11.5px;text-transform:uppercase;">${code}</span>`,
+        endereco: `<span style="color:${!pastePlanilha.trim() && !addr ? "#B91C1C" : "#1C1917"};font-weight:800;font-size:11px;text-transform:uppercase;line-height:1.3;">${addrResolved}</span>`,
+        data: `<span style="color:#1C1917;font-weight:800;font-size:11px;">${dt}</span>`,
+        bateria: isOffline
+          ? ""
+          : `<span style="color:#16A34A;font-weight:800;font-size:11px;margin-right:5px;">${bat || "100%"}</span><span style="display:inline-block;width:18px;height:9.5px;border:1.3px solid #16A34A;border-radius:2px;padding:1px;vertical-align:middle;"><span style="display:block;width:${Math.min(100, parseInt(bat) || 100)}%;height:100%;background-color:#16A34A;"></span></span>`,
+      };
+      return `
+        <table cellpadding="0" cellspacing="6" style="width:100%;border-collapse:separate;border-spacing:6px 0;">
+          <tr>
+            ${table2ColumnOrder
+              .map((k) => {
+                const w = table2ColumnWidths[k] || TABLE2_COLS[k]?.defaultWidth || 25;
+                return `
+                  <td style="width:${w}%;vertical-align:top;background:#FAF9F7;border:1px solid #E8E4DC;border-radius:8px;padding:9px 11px;">
+                    <div style="font-size:9px;font-weight:700;color:#78716C;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:4px;">${labelMap[k] || k}</div>
+                    <div>${valMap[k] || ""}</div>
+                  </td>
+                `;
+              })
+              .join("")}
+          </tr>
+        </table>
+      `;
+    };
+
+    const htmlEmailClean = `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #FFFFFF; padding: 16px 18px; color: #1C1917; width: 100%; max-width: 1220px; box-sizing: border-box; margin: 0 auto; text-align: left; border-radius: 12px; border: 1px solid #E6E2DA;">
+        <p style="font-family: 'Segoe UI', Arial, sans-serif; font-weight: 800; color: #1C1917; font-size: 14px; margin: 0 0 11px;">${saudacao || "Boa noite,"}</p>
+
+        <!-- CLEAN BRANCO: CARTÃO SUAVE DE ATENÇÃO + ORIENTAÇÕES -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 14px;border:1px solid #E5E2DC;border-radius:10px;background:#FAF9F7;font-family:'Segoe UI',Arial,sans-serif;">
+          <tr>
+            <td width="60" valign="middle" style="width:60px;padding:11px;border-right:1.5px solid #C5A059;text-align:center;">
+              <div style="width:37px;height:37px;margin:0 auto;border-radius:9px;background:#FBE9EB;border:1px solid #F5CFD4;color:#B91C1C;text-align:center;line-height:37px;font-size:18px;font-weight:900;">⚠</div>
+            </td>
+            <td valign="middle" style="padding:11px 16px;">
+              <div style="margin-bottom:5px;">
+                <span style="display:inline-block;background:${isGreenOrigem || isPurpleOrigem || isCuiabaOrigem ? alertBg : "#FBE9EB"};color:${isGreenOrigem || isPurpleOrigem ? "#FFFFFF" : isCuiabaOrigem ? "#0F172A" : "#8E101A"};font-size:10px;font-weight:900;text-transform:uppercase;padding:2px 8px;border-radius:5px;letter-spacing:0.3px;margin-right:8px;">${(alertaResgate || "FAVOR SE ATENTAR AO RESGATE!").replace(/\n/g, " ")}</span>
+                <span style="font-size:12px;font-weight:800;color:#1C1917;">${infoAbaixo || "Atentar às informações abaixo:"}</span>
+              </div>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.45;">
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#B91C1C;font-weight:900;">•</td><td style="padding:1.5px 0;color:#1C1917;font-weight:600;">${rota1 || ""}</td></tr>
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#B91C1C;font-weight:900;">•</td><td style="padding:1.5px 0;color:#1C1917;font-weight:600;">${instrucao1 || ""}</td></tr>
+                ${offlineAlertRowHtml}
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- CLEAN BRANCO: 3 CARDS DE RESUMO BRANCOS COM BORDA DOURADA INFERIOR -->
+        <table cellpadding="0" cellspacing="6" style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:0 0 14px 0;">
+          <tr>
+            <td style="width:33.3%;background:#FFFFFF;border:1px solid #E7E3DB;border-bottom:2.5px solid #C5A059;border-radius:9px;padding:10px 12px;vertical-align:middle;">
+              <table cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding-right:9px;vertical-align:middle;">
+                    <div style="width:30px;height:30px;border-radius:50%;background:#F9F3E6;color:#B8860B;text-align:center;line-height:30px;font-size:13px;">📄</div>
+                  </td>
+                  <td style="vertical-align:middle;">
+                    <div style="font-size:9.5px;font-weight:700;color:#78716C;text-transform:uppercase;letter-spacing:0.4px;">NÚMERO DA NF</div>
+                    <div style="font-size:12.5px;font-weight:900;color:#1C1917;margin-top:1px;">${nfCombined}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td style="width:33.3%;background:#FFFFFF;border:1px solid #E7E3DB;border-bottom:2.5px solid #C5A059;border-radius:9px;padding:10px 12px;vertical-align:middle;">
+              <table cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding-right:9px;vertical-align:middle;">
+                    <div style="width:30px;height:30px;border-radius:50%;background:#F9F3E6;color:#B8860B;text-align:center;line-height:30px;font-size:13px;">🚚</div>
+                  </td>
+                  <td style="vertical-align:middle;">
+                    <div style="font-size:9.5px;font-weight:700;color:#78716C;text-transform:uppercase;letter-spacing:0.4px;">TRANSPORTADORA</div>
+                    <div style="font-size:12.5px;font-weight:900;color:#1C1917;text-transform:uppercase;margin-top:1px;">${transportadora || "---"}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td style="width:33.3%;background:#FFFFFF;border:1px solid #E7E3DB;border-bottom:2.5px solid #C5A059;border-radius:9px;padding:10px 12px;vertical-align:middle;">
+              <table cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding-right:9px;vertical-align:middle;">
+                    <div style="width:30px;height:30px;border-radius:50%;background:#F9F3E6;color:#B8860B;text-align:center;line-height:30px;font-size:13px;">👥</div>
+                  </td>
+                  <td style="vertical-align:middle;">
+                    <div style="font-size:9.5px;font-weight:700;color:#78716C;text-transform:uppercase;letter-spacing:0.4px;">${!isValorCargaEmpty(valorCarga) ? "VALOR DA CARGA" : "CLIENTE"}</div>
+                    <div style="font-size:12.5px;font-weight:900;color:#1C1917;text-transform:uppercase;margin-top:1px;">${getValorCargaFormatted(valorCarga)}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- CLEAN BRANCO: TABELA 1 CLARA -->
+        <div style="border:1px solid #D8D2C7;border-radius:10px;overflow:hidden;margin-bottom:14px;background-color:#FFFFFF;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
+            ${renderDynamicTable1RowsHtml("#F4F2ED", "#3F3A34", "#D0C9BD", "#D0C9BD", "#FAF9F7", "#B91C1C")}
+          </table>
+        </div>
+
+        <!-- CLEAN BRANCO: PARAMETRIZAÇÃO DAS ISCAS EM MINI-CARDS -->
+        <div style="background:#FFFFFF;border:1px solid #E6E2DA;border-radius:10px;padding:12px 13px;margin-bottom:11px;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;margin-bottom:9px;">
+            <tr>
+              <td style="width:26px;vertical-align:middle;">
+                <div style="width:22px;height:22px;border-radius:6px;background:#8E101A;color:#FFFFFF;text-align:center;line-height:22px;font-size:11.5px;font-weight:700;">◎</div>
+              </td>
+              <td style="padding:0 10px;white-space:nowrap;font-size:11.5px;font-weight:900;color:#1C1917;text-transform:uppercase;letter-spacing:0.4px;vertical-align:middle;">PARAMETRIZAÇÃO DAS ISCAS</td>
+              <td style="width:100%;vertical-align:middle;">
+                <div style="height:1.5px;background:#C5A059;width:100%;opacity:0.6;"></div>
+              </td>
+            </tr>
+          </table>
+          ${numCarretas === 2 && !!isca2DisplayCode ? `<div style="margin-bottom:7px;">${renderCleanMiniCardsHtml(isca2DisplayCode, isca2Endereco, isca2Data, isca2Bateria)}</div>` : ""}
+          ${renderCleanMiniCardsHtml(isca1DisplayCode, isca1Endereco, isca1Data, isca1Bateria)}
+        </div>
+
+        ${esquemaHtmlBlock}
+        ${gerenciamentoHtmlBlock}
+      </div>
+    `;
+
+    const htmlEmailGrafite = `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #FAF7F0; padding: 16px 18px; color: #1A1D20; width: 100%; max-width: 1220px; box-sizing: border-box; margin: 0 auto; text-align: left; border-radius: 12px; border: 1px solid #C5A059; box-shadow: 0 3px 12px rgba(0,0,0,0.05);">
+        
+        <!-- Saudação -->
+        <p style="font-family: 'Segoe UI', Arial, sans-serif; font-weight: 800; color: #1A1D20; font-size: 14px; margin: 0 0 11px; padding: 0;">${saudacao || "Boa tarde,"}</p>
+
+        <!-- FAIXA ÚNICA DE ALERTA + ORIENTAÇÕES: VERMELHO À ESQUERDA, INFORMAÇÕES À DIREITA -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 14px;border:1px solid #C5A059;border-radius:10px;overflow:hidden;background:#FFF9ED;font-family:'Segoe UI',Arial,sans-serif;">
+          <tr>
+            <td width="38%" valign="middle" style="width:38%;padding:13px 16px;background-color:${alertBg};background-image:linear-gradient(135deg,${alertBg},#74101A);color:${alertTextColor};border-right:2px solid #D4AF37;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td width="30" valign="middle" style="width:30px;padding-right:9px;font-size:20px;line-height:1;">⚠</td>
+                  <td valign="middle" style="font-size:14px;line-height:1.25;font-weight:900;text-transform:uppercase;letter-spacing:.2px;">
+                    ${(alertaResgate || "FAVOR SE ATENTAR AO RESGATE!").replace(/\n/g, "<br>")}
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td width="62%" valign="middle" style="width:62%;padding:11px 16px;background-color:#FFF9ED;color:#211C19;">
+              <div style="font-size:11.5px;line-height:1.3;font-weight:900;text-transform:uppercase;margin:0 0 5px;color:#211C19;">${infoAbaixo || "Atentar às informações abaixo:"}</div>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.45;">
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:1.5px 0;color:#211C19;">${rota1 || ""}</td></tr>
+                <tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:1.5px 0;color:#211C19;">${instrucao1 || ""}</td></tr>
+                ${!pastePlanilha.trim() ? `<tr><td valign="top" style="width:14px;padding:1.5px 5px 1.5px 0;color:#C91F2D;font-weight:900;">•</td><td style="padding:2px 9px;color:#C91F2D;font-weight:800;background:#FFF0EF;border:1px solid #FFD0CC;font-size:10.5px;">O site das iscas está temporariamente fora do ar.</td></tr>` : ""}
               </table>
             </td>
           </tr>
         </table>
 
         <!-- RESUMO DA CARGA: 3 GRUPOS HORIZONTAIS GRAFITE E DOURADO -->
-        <table style="width: 100%; border-collapse: collapse; background: linear-gradient(135deg, #181A1D 0%, #202429 50%, #181A1D 100%); border: 1px solid #C5A059; border-radius: 8px; overflow: hidden; margin-bottom: 20px; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,0.15); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
+        <table style="width: 100%; border-collapse: collapse; background: linear-gradient(135deg, #181A1D 0%, #202429 50%, #181A1D 100%); border: 1px solid #C5A059; border-radius: 8px; overflow: hidden; margin-bottom: 14px; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
           <tr>
             <!-- Grupo 1: Número da NF -->
-            <td style="padding: 12px 14px; border-right: 1px solid #3F3B32; text-align: center; width: 34%; vertical-align: middle;">
+            <td style="padding: 10px 12px; border-right: 1px solid #3F3B32; text-align: center; width: 34%; vertical-align: middle;">
               <table cellpadding="0" cellspacing="0" style="margin: 0 auto;">
                 <tr>
-                  <td style="vertical-align: middle; padding-right: 10px;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1.5px solid #D4AF37; text-align: center; line-height: 29px; color: #D4AF37; font-size: 14px;">
+                  <td style="vertical-align: middle; padding-right: 9px;">
+                    <div style="width: 29px; height: 29px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1px solid #D4AF37; text-align: center; line-height: 27px; color: #D4AF37; font-size: 12.5px;">
                       📄
                     </div>
                   </td>
                   <td style="vertical-align: middle; text-align: left;">
-                    <div style="font-size: 10.5px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.7px;">NÚMERO DA NF:</div>
-                    <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.4px; margin-top: 2px; font-variant-numeric: tabular-nums;">
-                      ${nfInicio.replace(/-/g, '') || '---'} ${numCarretas === 2 && isca2 !== "SEM ISCA" && nfFim ? `/ ${nfFim.replace(/-/g, '')}` : ''}
+                    <div style="font-size: 10px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.5px;">NÚMERO DA NF:</div>
+                    <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.3px; margin-top: 1px; font-variant-numeric: tabular-nums;">
+                      ${nfCombined}
                     </div>
                   </td>
                 </tr>
               </table>
             </td>
             <!-- Grupo 2: Transportadora -->
-            <td style="padding: 12px 14px; border-right: 1px solid #3F3B32; text-align: center; width: 33%; vertical-align: middle;">
+            <td style="padding: 10px 12px; border-right: 1px solid #3F3B32; text-align: center; width: 33%; vertical-align: middle;">
               <table cellpadding="0" cellspacing="0" style="margin: 0 auto;">
                 <tr>
-                  <td style="vertical-align: middle; padding-right: 10px;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1.5px solid #D4AF37; text-align: center; line-height: 29px; color: #D4AF37; font-size: 14px;">
+                  <td style="vertical-align: middle; padding-right: 9px;">
+                    <div style="width: 29px; height: 29px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1px solid #D4AF37; text-align: center; line-height: 27px; color: #D4AF37; font-size: 12.5px;">
                       🚚
                     </div>
                   </td>
                   <td style="vertical-align: middle; text-align: left;">
-                    <div style="font-size: 10.5px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.7px;">TRANSPORTADORA:</div>
-                    <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.4px; margin-top: 2px; text-transform: uppercase;">
-                      ${transportadora || '---'}
+                    <div style="font-size: 10px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.5px;">TRANSPORTADORA:</div>
+                    <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.3px; margin-top: 1px; text-transform: uppercase;">
+                      ${transportadora || "---"}
                     </div>
                   </td>
                 </tr>
               </table>
             </td>
             <!-- Grupo 3: Valor da Carga -->
-            <td style="padding: 12px 14px; text-align: center; width: 33%; vertical-align: middle;">
+            <td style="padding: 10px 12px; text-align: center; width: 33%; vertical-align: middle;">
               <table cellpadding="0" cellspacing="0" style="margin: 0 auto;">
                 <tr>
-                  <td style="vertical-align: middle; padding-right: 10px;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1.5px solid #D4AF37; text-align: center; line-height: 29px; color: #D4AF37; font-size: 14px;">
+                  <td style="vertical-align: middle; padding-right: 9px;">
+                    <div style="width: 29px; height: 29px; border-radius: 50%; background: linear-gradient(135deg, #2D3238 0%, #1A1D20 100%); border: 1px solid #D4AF37; text-align: center; line-height: 27px; color: #D4AF37; font-size: 12.5px;">
                       💰
                     </div>
                   </td>
                   <td style="vertical-align: middle; text-align: left;">
                     ${!isValorCargaEmpty(valorCarga) ? `
-                      <div style="font-size: 10.5px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.7px;">VALOR DA CARGA:</div>
-                      <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.4px; margin-top: 2px; font-variant-numeric: tabular-nums;">
+                      <div style="font-size: 10px; font-weight: 600; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.5px;">VALOR DA CARGA:</div>
+                      <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.3px; margin-top: 1px; font-variant-numeric: tabular-nums;">
                         ${valorCarga.trim()}
                       </div>
                     ` : `
-                      <div style="font-size: 13px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.4px;">
+                      <div style="font-size: 12.5px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.3px;">
                         CAFE TRES CORAÇÕES
                       </div>
                     `}
@@ -2598,202 +3114,55 @@ export default function Controle({ onBack }: ControleProps) {
         </table>
 
         <!-- TABELA 1: DADOS DA OPERAÇÃO (CABEÇALHOS GRAFITE, BORDAS DOURADAS, LINHAS MARFIM) -->
-        <table style="width: 100%; border-collapse: collapse; background-color: #FDFBF7; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; text-align: center; color: #0F172A; margin-bottom: 20px; border: 1.5px solid #C5A059; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.08); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
-          <tr style="background: linear-gradient(180deg, #22262B 0%, #181A1D 100%); color: #FFFFFF; font-weight: 600; text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.6px;">
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">MOTORISTA</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">CAVALO</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">CARRETAS</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">N° ISCA</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">PROD. EMBARCADO</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">CÓD. U.M.A.</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">DESTINO</td>
-            <td style="padding: 10px 8px; border: 1px solid #C5A059; border-top: none; color: #FFFFFF; font-weight: 600;">DATA PARTIDA</td>
-          </tr>
-          <tr style="background-color: #FFFFFF; border-bottom: 1px solid #E5D5B5;">
-            <td rowspan="${numCarretas}" style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${motorista}</td>
-            <td rowspan="${numCarretas}" style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${cavalo}</td>
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${carreta1}</td>
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #C91F2D; text-transform: uppercase;">
-              ${isca1 || 'ISCA 1'}
-            </td>
-            <!-- PRODUTO EMBARCADO -->
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">
-              ${produto1 || "PROD 1"}
-            </td>
-            <!-- CÓDIGO U.M.A. -->
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; line-height: 1.3; color: #0F172A; text-transform: uppercase;">
-              ${uma1 || "CÓDIGO U.M.A."}
-            </td>
-            <td rowspan="${numCarretas}" style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${destino}</td>
-            <td rowspan="${numCarretas}" style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${dataEnviada}</td>
-          </tr>
-          ${
-            numCarretas === 2
-              ? `
-          <tr style="background-color: #FBF8F1; border-bottom: 1px solid #E5D5B5;">
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">${carreta2}</td>
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #C91F2D; text-transform: uppercase;">
-              ${isca2 || 'ISCA 2'}
-            </td>
-            <!-- PROD 2 -->
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A; text-transform: uppercase;">
-              ${produto2 || "PROD 2"}
-            </td>
-            <!-- UMA 2 -->
-            <td style="padding: 10px 8px; border: 1px solid #E5D5B5; text-align: center; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; line-height: 1.3; color: #0F172A; text-transform: uppercase;">
-              ${uma2 || "CÓDIGO U.M.A."}
-            </td>
-          </tr>
-          `
-              : ""
-          }
-        </table>
+        <div style="border: 1.5px solid #C5A059; border-radius: 8px; overflow: hidden; margin-bottom: 14px; background-color: #FDFBF7;">
+          <table style="width: 100%; border-collapse: collapse; margin: 0; background-color: #FDFBF7; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; font-size: 11px; text-align: center; color: #0F172A; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
+            ${renderDynamicTable1RowsHtml("linear-gradient(180deg, #22262B 0%, #181A1D 100%)", "#FFFFFF", "#C5A059", "#D1BC93", "#FBF8F1", "#C91F2D")}
+          </table>
+        </div>
 
         <!-- TABELA 2: PARAMETRIZAÇÃO DAS ISCAS CORPORATIVA DOURADA & GRAFITE -->
-        <table style="width: 100%; border-collapse: collapse; background-color: #FFFFFF; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; text-align: center; color: #0F172A; margin-bottom: 22px; border: 1.5px solid #C5A059; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.08); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
-          <tr style="background: linear-gradient(180deg, #1A1D20 0%, #252A30 100%); color: #FFFFFF; font-size: 11.5px;">
-            <td colspan="4" style="padding: 11px 14px; border-bottom: 1.5px solid #C5A059; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;">
-              <table cellpadding="0" cellspacing="0" style="border-collapse: collapse; width: 100%;">
-                <tr>
-                  <td style="width: 28px; vertical-align: middle;">
-                    <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #F59E0B 0%, #B8860B 100%); border: 1px solid #D4AF37; border-radius: 50%; text-align: center; line-height: 22px; color: #111111; font-weight: 700; font-size: 11px; box-shadow: 0 1px 3px rgba(0,0,0,0.3);">⚙</div>
-                  </td>
-                  <td style="vertical-align: middle; color: #FFFFFF; font-weight: 600; font-size: 11.5px; letter-spacing: 1.2px; text-align: center;">
-                    PARAMETRIZAÇÃO DAS ISCAS
-                  </td>
-                  <td style="width: 28px; text-align: right;"></td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr style="background-color: #F5EDDA; color: #2D1B06; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; border-bottom: 1px solid #C5A059;">
-            <td style="padding: 9px 8px; border-right: 1px solid #C5A059; width: 25%;">
-              PLACA / CÓDIGO DE VENDA
-            </td>
-            <td style="padding: 9px 8px; border-right: 1px solid #C5A059; width: 45%;">ENDEREÇO APROXIMADO DA POSIÇÃO</td>
-            <td style="padding: 9px 8px; border-right: 1px solid #C5A059; width: 18%;">DATA POSIÇÃO</td>
-            <td style="padding: 9px 8px; width: 12%;">BATERIA ISCA _ RF</td>
-          </tr>
-          ${
-            numCarretas === 2 && !!isca2DisplayCode
-              ? `
-          <tr style="background-color: #FFFFFF; border-bottom: 1px solid #E5D5B5;">
-            <td style="padding: 10px 8px; border-right: 1px solid #E5D5B5; text-transform: uppercase; font-weight: 600; font-size: 12.5px; color: #C91F2D; text-align: center; letter-spacing: 0.3px;">${isca2DisplayCode}</td>
-            <td style="padding: 10px 10px; border-right: 1px solid #E5D5B5; text-align: left; text-transform: uppercase; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; line-height: 1.4; color: ${!pastePlanilha.trim() && !isca2Endereco ? "#C91F2D" : "#0F172A"};">${isca2Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")}</td>
-            <td style="padding: 10px 8px; border-right: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A;">${isca2Data}</td>
-            <td style="padding: 10px 8px;">
-              ${
-                ((isca2Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")).includes("temporariamente fora do ar"))
-                  ? ""
-                  : `
-              <div style="display: flex; align-items: center; justify-content: center;">
-                <span style="margin-right: 6px; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #16A34A;">${isca2Bateria || "100%"}</span>
-                <div style="width: 20px; height: 10px; border: 1px solid #16A34A; border-radius: 2px; padding: 1px; display: inline-block; position: relative; vertical-align: middle;">
-                  <div style="width: ${Math.min(100, parseInt(isca2Bateria) || 100)}%; height: 100%; background-color: #16A34A; border-radius: 1px;"></div>
-                  <div style="position: absolute; right: -3px; top: 2px; width: 2px; height: 4px; background-color: #16A34A; border-radius: 0 1px 1px 0;"></div>
-                </div>
-              </div>
-              `
-              }
-            </td>
-          </tr>
-          `
-              : ""
-          }
-          <tr style="background-color: #FFFFFF;">
-            <td style="padding: 10px 8px; border-right: 1px solid #E5D5B5; text-transform: uppercase; font-weight: 600; font-size: 12.5px; color: #C91F2D; text-align: center; letter-spacing: 0.3px;">${isca1DisplayCode}</td>
-            <td style="padding: 10px 10px; border-right: 1px solid #E5D5B5; text-align: left; text-transform: uppercase; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; line-height: 1.4; color: ${!pastePlanilha.trim() && !isca1Endereco ? "#C91F2D" : "#0F172A"};">${isca1Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")}</td>
-            <td style="padding: 10px 8px; border-right: 1px solid #E5D5B5; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #0F172A;">${isca1Data}</td>
-            <td style="padding: 10px 8px;">
-              ${
-                ((isca1Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")).includes("temporariamente fora do ar"))
-                  ? ""
-                  : `
-              <div style="display: flex; align-items: center; justify-content: center;">
-                <span style="margin-right: 6px; font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; color: #16A34A;">${isca1Bateria || "100%"}</span>
-                <div style="width: 20px; height: 10px; border: 1px solid #16A34A; border-radius: 2px; padding: 1px; display: inline-block; position: relative; vertical-align: middle;">
-                  <div style="width: ${Math.min(100, parseInt(isca1Bateria) || 100)}%; height: 100%; background-color: #16A34A; border-radius: 1px;"></div>
-                  <div style="position: absolute; right: -3px; top: 2px; width: 2px; height: 4px; background-color: #16A34A; border-radius: 0 1px 1px 0;"></div>
-                </div>
-              </div>
-              `
-              }
-            </td>
-          </tr>
-        </table>
-
-
-
-        <!-- SEÇÃO: ESQUEMA DE EMBARQUE -->
-        ${
-          ocultarNotas
-            ? ""
-            : `
-        <div style="margin-top: 25px;">
-          <p style="font-weight: 900; font-size: 13px; margin-bottom: 20px; color: #0F172A; text-transform: uppercase; border-bottom: 2px solid #E2E8F0; padding-bottom: 8px; letter-spacing: 0.5px;">
-            ESQUEMA DE EMBARQUE DAS ISCAS:
-          </p>
-          <div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; max-width: 720px; margin: 0 auto; gap: ${(!sidebarEmbarque1 && !sidebarEmbarque2) ? '10px' : '30px'};">
-            <!-- Carreta 1 Section -->
-            ${
-              sidebarEmbarque1 === "none"
-                ? ""
-                : sidebarEmbarque1
-                ? `
-                <div style="text-align: center; width: ${isPaletizado1 ? '150px' : '320px'};">
-                  <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; padding: ${isPaletizado1 ? '6px' : '12px'}; margin-bottom: ${isPaletizado1 ? '8px' : '15px'}; width: ${isPaletizado1 ? '150px' : '320px'}; height: ${isPaletizado1 ? '200px' : '420px'}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 6px; shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                    <img src="${getEmbarqueImgSrc(sidebarEmbarque1)}" alt="Esquema" style="max-width: 95%; max-height: 95%; width: auto; height: auto; object-fit: contain; display: block; margin: auto;">
-                  </div>
-                  <p style="font-size: ${isPaletizado1 ? '9px' : '11px'}; font-weight: 800; color: #0F172A; margin-top: ${isPaletizado1 ? '6px' : '12px'}; text-transform: uppercase;">CARRETA 1: ${carreta1}</p>
-                </div>
-              `
-                : `<div style="text-align: center; width: 100px;">
-                    ${renderLadderHtml(ladder1, "ESCALA 01", carreta1, "").replace('padding-right: 15px; padding-top: 15px;', '')}
-                  </div>`
-            }
-
-            <!-- Carreta 2 Section -->
-            ${
-              numCarretas === 2
-                ? (sidebarEmbarque2 === "none"
-                  ? ""
-                  : sidebarEmbarque2
-                  ? `
-                <div style="text-align: center; width: ${isPaletizado2 ? '150px' : '320px'};">
-                  <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; padding: ${isPaletizado2 ? '6px' : '12px'}; margin-bottom: ${isPaletizado2 ? '8px' : '15px'}; width: ${isPaletizado2 ? '150px' : '320px'}; height: ${isPaletizado2 ? '200px' : '420px'}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 6px; shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                    <img src="${getEmbarqueImgSrc(sidebarEmbarque2)}" alt="Esquema" style="max-width: 95%; max-height: 95%; width: auto; height: auto; object-fit: contain; display: block; margin: auto;">
-                  </div>
-                  <p style="font-size: ${isPaletizado2 ? '9px' : '11px'}; font-weight: 800; color: #0F172A; margin-top: ${isPaletizado2 ? '6px' : '12px'}; text-transform: uppercase;">CARRETA 2: ${carreta2}</p>
-                </div>
-                `
-                  : `<div style="text-align: center; width: 100px;">
-                      ${renderLadderHtml(ladder2, "ESCALA 02", carreta2, "").replace('padding-top: 15px;', '')}
-                    </div>`)
-                : ""
-            }
-          </div>
+        <div style="border: 1.5px solid #C5A059; border-radius: 8px; overflow: hidden; margin-bottom: 14px; background-color: #FFFFFF;">
+          <table style="width: 100%; border-collapse: collapse; margin: 0; background-color: #FFFFFF; font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; font-size: 11px; text-align: center; color: #0F172A; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-variant-numeric: tabular-nums;">
+            <tr style="background: linear-gradient(180deg, #1A1D20 0%, #252A30 100%); color: #FFFFFF; font-size: 11px;">
+              <td colspan="${table2ColumnOrder.length}" style="padding: 8px 13px; border-bottom: 1.5px solid #C5A059; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase;">
+                <table cellpadding="0" cellspacing="0" style="border-collapse: collapse; width: 100%;">
+                  <tr>
+                    <td style="width: 26px; vertical-align: middle;">
+                      <div style="width: 22px; height: 22px; background: linear-gradient(135deg, #F59E0B 0%, #B8860B 100%); border: 1px solid #D4AF37; border-radius: 50%; text-align: center; line-height: 20px; color: #111111; font-weight: 700; font-size: 11px;">⚙</div>
+                    </td>
+                    <td style="vertical-align: middle; color: #FFFFFF; font-weight: 600; font-size: 11.5px; letter-spacing: 0.8px; text-align: center;">
+                      PARAMETRIZAÇÃO DAS ISCAS
+                    </td>
+                    <td style="width: 26px; text-align: right;"></td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            ${renderDynamicTable2RowsHtml("#F5EDDA", "#2D1B06", "#C5A059", "#D1BC93", "#C91F2D")}
+          </table>
         </div>
-        `
-        }
 
-        ${
-          isDescartavel
-            ? ""
-            : `
-        <hr style="border: 0; border-top: 1px solid #E2E8F0; margin: 25px 0; clear: both;">
-
-        <!-- Rodapé Corporativo -->
-        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 6px;">
-          <p style="font-size: 11px; font-weight: 900; color: #0F172A; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.5px;">GERENCIAMENTO DE RISCO</p>
-          <p style="font-size: 11px; color: #334155; margin: 0 0 6px 0; font-weight: 500; line-height: 1.5;">• Ressalto a importância de encaminhar todas as iscas resgatadas para suas respectivas unidades de origem.</p>
-          <p style="font-size: 11px; color: #334155; margin: 0 0 6px 0; font-weight: 500; line-height: 1.5;">Agradeço antecipadamente pelo compromisso em assegurar que esses envios sejam efetuados via veículos dedicados ou postagem de maneira a evitar qualquer inconveniente em nossa operação.</p>
-          <p style="font-size: 11px; color: #334155; margin: 0 0 6px 0; font-weight: 500; line-height: 1.5;">A devolução dos rastreadores móveis é essencial, porém, muitos ainda não foram devolvidos prejudicando nossos processos. Por gentileza, devolvam as iscas o quanto antes para mantermos nossa excelência operacional.</p>
-          <p style="font-size: 11px; color: #334155; margin: 0; font-weight: 500; line-height: 1.5;">Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.</p>
-        </div>
-        `
-        }
+        ${esquemaHtmlBlock}
+        ${gerenciamentoHtmlBlock}
 
       </div>
+    `;
+
+    const selectedTemplateHtml =
+      emailTemplate === "carmim"
+        ? htmlEmailCarmim
+        : emailTemplate === "clean"
+          ? htmlEmailClean
+          : htmlEmailGrafite;
+
+    const htmlEmail = `
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" align="center" style="width: 100%; border-collapse: collapse; margin: 0 auto; padding: 0;">
+        <tr>
+          <td align="center" style="padding: 8px 14px; text-align: center; vertical-align: top;">
+            ${selectedTemplateHtml}
+          </td>
+        </tr>
+      </table>
     `;
 
     const plainText = `
@@ -2890,8 +3259,9 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
         setCopied(true);
         setTimeout(() => setCopied(false), 2500);
       } catch (fallbackErr) {
-        alert(
+        console.warn(
           "Falha ao copiar conteúdo. Por favor, selecione e copie manualmente.",
+          fallbackErr
         );
       }
     }
@@ -4088,151 +4458,280 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
               </button>
             </div>
 
-            {/* PREVIEW CONTAINER - CORPORATE WARM IVORY/GOLD DOCUMENT */}
-            <div className="w-full bg-[#FAF7F0] border border-[#C5A059] rounded-3xl p-5 sm:p-7 shadow-[0_10px_35px_rgba(20,22,25,0.06)] overflow-x-auto relative text-[#1A1D20] box-border">
-              <div className="flex items-center justify-between pb-3 mb-5 border-b border-[#E5D5B5]">
-                <span className="text-[10.5px] font-black uppercase tracking-widest text-[#B8860B] flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#C5A059]"></span>
+            {/* PREVIEW CONTAINER */}
+            <div
+              className={cn(
+                "w-full rounded-3xl p-5 sm:p-7 overflow-x-auto relative box-border transition-colors duration-200",
+                emailTemplate === "clean"
+                  ? "bg-white border border-[#E6E2DA] shadow-[0_10px_32px_rgba(15,23,42,0.06)] text-[#1C1917]"
+                  : "bg-[#FAF7F0] border border-[#C5A059] shadow-[0_10px_35px_rgba(20,22,25,0.06)] text-[#1A1D20]"
+              )}
+            >
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-3 pb-3 mb-5 border-b",
+                  emailTemplate === "clean" ? "border-[#EAE6DD]" : "border-[#E5D5B5]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "text-[10.5px] font-black uppercase tracking-widest flex items-center gap-2",
+                    emailTemplate === "clean" ? "text-[#8E101A]" : "text-[#B8860B]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "w-2 h-2 rounded-full",
+                      emailTemplate === "clean" ? "bg-[#8E101A]" : "bg-[#C5A059]"
+                    )}
+                  ></span>
                   Visualização do Pré-Alerta (Template do E-mail)
                 </span>
-                <span className="text-[10px] font-bold text-[#8C6D2B] uppercase tracking-wider">
-                  Padrão Corporativo 3 Corações
-                </span>
+
+                {/* SELETOR DE TEMPLATE DO PRÉ-ALERTA */}
+                <div className="flex flex-wrap items-center gap-1.5 bg-[#F4F0E6]/90 border border-[#D9C7A3] rounded-xl p-1 shadow-2xs">
+                  <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#7C683E] px-1.5 flex items-center gap-1 select-none">
+                    <Palette size={11} className="text-[#B8860B]" />
+                    Template:
+                  </span>
+                  {(
+                    [
+                      { id: "grafite", label: "Grafite & Dourado", dot: "bg-[#1C1F24] border-[#D4AF37]" },
+                      { id: "carmim", label: "Carmim & Dourado", dot: "bg-[#8E101A] border-[#D4AF37]" },
+                      { id: "clean", label: "Clean Branco", dot: "bg-white border-[#C5A059]" },
+                    ] as const
+                  ).map((tpl) => {
+                    const active = emailTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setEmailTemplate(tpl.id)}
+                        className={cn(
+                          "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer select-none active:scale-95",
+                          active
+                            ? tpl.id === "carmim"
+                              ? "bg-[#8E101A] text-white shadow-xs ring-1 ring-[#D4AF37]"
+                              : tpl.id === "clean"
+                                ? "bg-white text-[#1C1917] shadow-xs ring-1 ring-[#C5A059]"
+                                : "bg-[#1A1D20] text-[#E5C158] shadow-xs ring-1 ring-[#C5A059]"
+                            : "text-[#574D3B] hover:bg-white/70"
+                        )}
+                      >
+                        <span className={cn("w-2.5 h-2.5 rounded-full border shrink-0", tpl.dot)} />
+                        <span>{tpl.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="w-full min-w-full font-sans text-xs text-[#1A1D20] box-border">
-                {/* BANNER PANORÂMICO INTEGRADO — FOTO OCUPA A FAIXA COMPLETA */}
-                <div
-                  style={{ borderColor: "#C5A059" }}
-                  className="relative isolate w-full min-h-[118px] sm:min-h-[132px] rounded-2xl overflow-hidden mb-5 border shadow-[0_12px_28px_rgba(20,18,14,0.24)] bg-[#121417] flex items-center justify-between gap-3 px-4 py-4 sm:px-5"
-                >
-                  <img
-                    src="/images/panoramic_truck_sunset.jpg"
-                    alt="Caminhão integrado à rodovia panorâmica ao pôr do sol"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover object-center -z-20 transform-gpu"
-                    style={{ imageRendering: 'high-quality' }}
-                  />
-                  <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,13,14,0.98)_0%,rgba(18,20,23,0.95)_31%,rgba(18,20,23,0.42)_60%,rgba(12,13,14,0.82)_100%)]" />
-                  <div className="absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#8C6D2B] via-[#F5D27B] to-[#8C6D2B]" />
-
-                  <div className="relative z-10 flex min-w-0 items-center gap-3.5 sm:gap-4 max-w-[78%]" style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
-                    <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-[#E92D3C] to-[#8C0E1B] border-[1.5px] border-[#D4AF37] flex items-center justify-center shrink-0 shadow-[0_0_0_3px_rgba(212,175,55,0.14)]">
-                      <span className="font-semibold text-xs sm:text-[13px] text-white tracking-[0.04em] antialiased">3♥C</span>
-                    </div>
-                    <div className="min-w-0 antialiased">
-                      <h2 className="text-[17px] sm:text-[21px] font-semibold uppercase tracking-[0.07em] text-white m-0 leading-snug">
-                        CENTRAL GR <span className="text-[#D4AF37] font-light mx-1">•</span> <span className="text-[#E5C158] font-medium">{origem || "SANTA LUZIA/MG"}</span>
-                      </h2>
-                      <p className="text-[9.5px] sm:text-[10.5px] font-medium uppercase tracking-[0.24em] text-[#E5C158] mt-1 mb-0 leading-tight">
-                        CENTRAL DE CONTROLE
-                      </p>
-                      <p className="text-[8.5px] sm:text-[9.5px] font-normal uppercase tracking-[0.13em] text-[#F8F5EE]/95 mt-1.5 mb-0 leading-relaxed">
-                        MONITORAMENTO INTELIGENTE <span className="text-[#E5C158] mx-1">•</span> MAIS SEGURANÇA <span className="text-[#E5C158] mx-1">•</span> SUA CARGA SEMPRE EM FOCO
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="relative z-10 ml-auto self-center text-right max-w-[25%] sm:max-w-[21%] shrink-0">
-                    <span className="text-[#F4D16E] font-bold italic text-[10px] sm:text-[16px] leading-snug font-serif drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                      Juntos fazemos mais!
-                    </span>
-                  </div>
-                </div>
-
                 {/* 1. Greeting Output */}
-                <div className="mb-4 font-sans font-black text-sm text-[#1A1D20] ml-0 pl-0">
+                <div className={cn("mb-3.5 font-sans font-black text-sm ml-0 pl-0", emailTemplate === "clean" ? "text-[#1C1917]" : "text-[#1A1D20]")}>
                   {saudacao}
                 </div>
 
-                {/* 2. FAIXA INTEGRADA: ALERTA VERMELHO + ORIENTAÇÕES EM UMA ÚNICA PEÇA */}
-                <div className="mb-5 w-full overflow-hidden rounded-2xl border border-[#C5A059] shadow-[0_7px_20px_rgba(45,32,20,0.10)] grid grid-cols-1 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)] bg-[#FFF9ED]">
-                  <div className={cn(
-                    "min-h-[96px] px-4 py-4 sm:px-5 flex items-center border-b md:border-b-0 md:border-r-2 border-[#D4AF37]",
-                    isGreenOrigem
-                      ? "bg-gradient-to-br from-emerald-700 to-emerald-900 text-white"
-                      : isPurpleOrigem
-                        ? "bg-gradient-to-br from-purple-700 to-purple-950 text-white"
-                        : isCuiabaOrigem
-                          ? "bg-gradient-to-br from-amber-400 to-amber-600 text-[#211C19]"
-                          : "bg-gradient-to-br from-[#C91F2D] via-[#A81824] to-[#74101A] text-white"
-                  )}>
-                    <div className="flex items-center gap-3 w-full">
-                      <div className="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-white/35 bg-black/10 flex items-center justify-center text-2xl font-black shadow-inner">
-                        ⚠
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        {alertaResgate.includes("\n") ? (
-                          <textarea
-                            rows={2}
-                            value={alertaResgate}
-                            onChange={(e) => setAlertaResgate(e.target.value)}
-                            className="w-full resize-none bg-transparent border-none outline-none font-black text-[13px] sm:text-[15px] leading-snug uppercase tracking-wide text-inherit placeholder:text-white/70"
-                            placeholder="FAVOR SE ATENTAR AO RESGATE!"
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            value={alertaResgate}
-                            onChange={(e) => setAlertaResgate(e.target.value)}
-                            className="w-full min-w-0 bg-transparent border-none outline-none font-black text-[13px] sm:text-[15px] leading-snug uppercase tracking-wide text-inherit placeholder:text-white/70"
-                            placeholder="FAVOR SE ATENTAR AO RESGATE!"
-                          />
+                {/* 2. FAIXA INTEGRADA: ALERTA + ORIENTAÇÕES */}
+                {emailTemplate === "clean" ? (
+                  <div className="mb-4 w-full rounded-2xl border border-[#E5E2DC] bg-[#FAF9F7] p-4 sm:px-5 sm:py-4 shadow-xs flex flex-col sm:flex-row items-stretch gap-4">
+                    <div className="flex items-center justify-center sm:pr-4 sm:border-r-[1.5px] sm:border-[#C5A059]/75 shrink-0">
+                      <div
+                        className={cn(
+                          "w-11 h-11 rounded-xl flex items-center justify-center text-xl font-black border",
+                          isGreenOrigem
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                            : isPurpleOrigem
+                              ? "bg-purple-50 border-purple-200 text-purple-700"
+                              : isCuiabaOrigem
+                                ? "bg-amber-50 border-amber-200 text-amber-700"
+                                : "bg-[#FBE9EB] border-[#F5CFD4] text-[#B91C1C]"
                         )}
+                      >
+                        <AlertTriangle size={22} className="stroke-[2.2]" />
                       </div>
                     </div>
-                  </div>
-
-                  <div className="px-4 py-3 sm:px-5 sm:py-4 bg-gradient-to-br from-[#FFFDF7] to-[#F5EAD1] flex flex-col justify-center min-w-0">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Info size={17} className="text-[#B8860B] shrink-0" />
-                      <input
-                        type="text"
-                        value={infoAbaixo}
-                        onChange={(e) => setInfoAbaixo(e.target.value)}
-                        className="w-full min-w-0 bg-transparent border-none outline-none font-black text-[11px] sm:text-[12px] uppercase tracking-wide text-[#211C19]"
-                        placeholder="ATENTAR ÀS INFORMAÇÕES ABAIXO:"
-                      />
-                    </div>
-                    <div className="flex items-start gap-2 text-[11px] sm:text-[12px] leading-relaxed py-0.5">
-                      <span className="text-[#C91F2D] font-black shrink-0">•</span>
-                      <input
-                        type="text"
-                        value={rota1}
-                        onChange={(e) => setRota1(e.target.value)}
-                        className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#55483A] rounded px-1 hover:bg-white/70 focus:bg-white"
-                        placeholder="SANTA LUZIA/MG x GUARULHOS/SP;"
-                      />
-                    </div>
-                    <div className="flex items-start gap-2 text-[11px] sm:text-[12px] leading-relaxed py-0.5">
-                      <span className="text-[#C91F2D] font-black shrink-0">•</span>
-                      <input
-                        type="text"
-                        value={instrucao1}
-                        onChange={(e) => setInstrucao1(e.target.value)}
-                        className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#211C19] rounded px-1 hover:bg-white/70 focus:bg-white"
-                        placeholder="Favor, acusar o recebimento do pré-alerta;"
-                      />
-                    </div>
-                    {!pastePlanilha.trim() && (
-                      <div className="flex items-start gap-2 mt-1.5 px-2 py-1 rounded-md bg-[#FFF0EF] border border-[#F6C6C3] text-[#C91F2D] font-black text-[10px] sm:text-[11px] leading-snug">
-                        <span className="shrink-0">•</span>
-                        <span>O SITE DAS ISCAS ESTÁ TEMPORARIAMENTE FORA DO AR.</span>
+                    <div className="flex-1 min-w-0 flex flex-col justify-center">
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <input
+                          type="text"
+                          value={alertaResgate.replace(/\n/g, " ")}
+                          size={Math.max(14, alertaResgate.replace(/\n/g, " ").length + 2)}
+                          onChange={(e) => setAlertaResgate(e.target.value)}
+                          className={cn(
+                            "px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider outline-none w-auto max-w-full",
+                            isGreenOrigem
+                              ? "bg-emerald-600 text-white"
+                              : isPurpleOrigem
+                                ? "bg-purple-700 text-white"
+                                : isCuiabaOrigem
+                                  ? "bg-amber-400 text-[#1C1917]"
+                                  : "bg-[#FBE9EB] text-[#8E101A] border border-[#F5CFD4]"
+                          )}
+                          placeholder="FAVOR SE ATENTAR AO RESGATE!"
+                        />
+                        <input
+                          type="text"
+                          value={infoAbaixo}
+                          onChange={(e) => setInfoAbaixo(e.target.value)}
+                          className="flex-1 min-w-[220px] bg-transparent border-none outline-none font-extrabold text-[13px] text-[#1C1917]"
+                          placeholder="Atentar às informações abaixo:"
+                        />
                       </div>
-                    )}
+                      <div className="flex items-start gap-2 text-[11.5px] leading-relaxed py-0.5">
+                        <span className="text-[#B91C1C] font-black shrink-0">•</span>
+                        <input
+                          type="text"
+                          value={rota1}
+                          onChange={(e) => setRota1(e.target.value)}
+                          className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#1C1917] rounded px-1 hover:bg-white focus:bg-white"
+                          placeholder="SANTA LUZIA/MG x GUARULHOS/SP;"
+                        />
+                      </div>
+                      <div className="flex items-start gap-2 text-[11.5px] leading-relaxed py-0.5">
+                        <span className="text-[#B91C1C] font-black shrink-0">•</span>
+                        <input
+                          type="text"
+                          value={instrucao1}
+                          onChange={(e) => setInstrucao1(e.target.value)}
+                          className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#1C1917] rounded px-1 hover:bg-white focus:bg-white"
+                          placeholder="Favor, acusar o recebimento do pré-alerta;"
+                        />
+                      </div>
+                      {!pastePlanilha.trim() && (
+                        <div className="inline-flex items-center gap-2 mt-2 px-3 py-1 rounded-lg bg-[#FDECEC] border border-[#F5C6CB] text-[#B91C1C] font-extrabold text-[10.5px] leading-snug w-fit">
+                          <span className="shrink-0">•</span>
+                          <span>O SITE DAS ISCAS ESTÁ TEMPORARIAMENTE FORA DO AR.</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className={cn(
+                    "mb-4 w-full overflow-hidden rounded-2xl border border-[#C5A059] grid grid-cols-1 md:grid-cols-[minmax(0,0.88fr)_minmax(0,1.62fr)] relative",
+                    emailTemplate === "carmim"
+                      ? "shadow-[0_8px_22px_rgba(92,15,24,0.14)] bg-[#F7F3EB]"
+                      : "shadow-[0_7px_20px_rgba(45,32,20,0.10)] bg-[#FFF9ED]"
+                  )}>
+                    <div className={cn(
+                      "min-h-[96px] px-4 py-4 sm:px-5 flex items-center relative border-b md:border-b-0",
+                      emailTemplate === "carmim" ? "md:border-r-[3px] border-[#D4AF37]" : "md:border-r-2 border-[#D4AF37]",
+                      isGreenOrigem
+                        ? "bg-gradient-to-br from-emerald-700 to-emerald-900 text-white"
+                        : isPurpleOrigem
+                          ? "bg-gradient-to-br from-purple-700 to-purple-950 text-white"
+                          : isCuiabaOrigem
+                            ? "bg-gradient-to-br from-amber-400 to-amber-600 text-[#211C19]"
+                            : emailTemplate === "carmim"
+                              ? "bg-[linear-gradient(135deg,#A31521_0%,#830E18_55%,#5C070F_100%)] text-white"
+                              : "bg-gradient-to-br from-[#C91F2D] via-[#A81824] to-[#74101A] text-white"
+                    )}>
+                      {emailTemplate === "carmim" && (
+                        <div className="hidden md:block absolute -right-2 top-0 bottom-0 w-3.5 bg-gradient-to-b from-[#F1CF6D] via-[#D4AF37] to-[#9B731A] -skew-x-12 pointer-events-none" />
+                      )}
+                      <div className="flex items-center gap-3 w-full relative z-10">
+                        <div className="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-white/40 bg-black/15 flex items-center justify-center text-2xl font-black shadow-inner">
+                          <AlertTriangle size={22} className="stroke-[2.2]" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          {alertaResgate.includes("\n") ? (
+                            <textarea
+                              rows={2}
+                              value={alertaResgate}
+                              onChange={(e) => setAlertaResgate(e.target.value)}
+                              className="w-full resize-none bg-transparent border-none outline-none font-black text-[13px] sm:text-[15px] leading-snug uppercase tracking-wide text-inherit placeholder:text-white/70"
+                              placeholder="FAVOR SE ATENTAR AO RESGATE!"
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              value={alertaResgate}
+                              onChange={(e) => setAlertaResgate(e.target.value)}
+                              className="w-full min-w-0 bg-transparent border-none outline-none font-black text-[13px] sm:text-[15px] leading-snug uppercase tracking-wide text-inherit placeholder:text-white/70"
+                              placeholder="FAVOR SE ATENTAR AO RESGATE!"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-                {/* 5. BIG INTERACTIVE SPREADSHEET TABLE 1 */}
-                <div className="flex items-center justify-between gap-2 mb-3 bg-[#F5EDDA] p-2.5 rounded-2xl border border-[#C5A059] shadow-xs flex-wrap">
+                    <div className={cn(
+                      "px-4 py-3 sm:px-5 sm:py-4 flex flex-col justify-center min-w-0",
+                      emailTemplate === "carmim"
+                        ? "bg-[linear-gradient(135deg,#FAF6EE_0%,#F3EAD8_100%)]"
+                        : "bg-gradient-to-br from-[#FFFDF7] to-[#F5EAD1]"
+                    )}>
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <Info size={16} className="text-[#B8860B] shrink-0" />
+                        <input
+                          type="text"
+                          value={infoAbaixo}
+                          onChange={(e) => setInfoAbaixo(e.target.value)}
+                          className="w-full min-w-0 bg-transparent border-none outline-none font-black text-[11px] sm:text-[12px] uppercase tracking-wide text-[#211C19]"
+                          placeholder="ATENTAR ÀS INFORMAÇÕES ABAIXO:"
+                        />
+                      </div>
+                      <div className="flex items-start gap-2 text-[11px] sm:text-[12px] leading-relaxed py-0.5">
+                        <span className="text-[#C91F2D] font-black shrink-0">•</span>
+                        <input
+                          type="text"
+                          value={rota1}
+                          onChange={(e) => setRota1(e.target.value)}
+                          className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#55483A] rounded px-1 hover:bg-white/70 focus:bg-white"
+                          placeholder="SANTA LUZIA/MG x GUARULHOS/SP;"
+                        />
+                      </div>
+                      <div className="flex items-start gap-2 text-[11px] sm:text-[12px] leading-relaxed py-0.5">
+                        <span className="text-[#C91F2D] font-black shrink-0">•</span>
+                        <input
+                          type="text"
+                          value={instrucao1}
+                          onChange={(e) => setInstrucao1(e.target.value)}
+                          className="w-full min-w-0 bg-transparent border-none outline-none font-semibold text-[#211C19] rounded px-1 hover:bg-white/70 focus:bg-white"
+                          placeholder="Favor, acusar o recebimento do pré-alerta;"
+                        />
+                      </div>
+                      {!pastePlanilha.trim() && (
+                        <div className={cn(
+                          "flex items-center gap-2 mt-1.5 px-3 py-1 border text-[#C91F2D] font-black text-[10px] sm:text-[11px] leading-snug",
+                          emailTemplate === "carmim"
+                            ? "rounded-full bg-[#FCEBEC] border-[#F3BFC4]"
+                            : "rounded-md bg-[#FFF0EF] border-[#F6C6C3]"
+                        )}>
+                          <span className="shrink-0">•</span>
+                          <span>O SITE DAS ISCAS ESTÁ TEMPORARIAMENTE FORA DO AR.</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* BARRA DE AÇÕES (ORGANIZAR COLUNAS E ADICIONAR CARRETA) */}
+                <div
+                  className={cn(
+                    "flex items-center gap-2 mb-3 flex-wrap",
+                    emailTemplate === "clean"
+                      ? "justify-end"
+                      : emailTemplate === "carmim"
+                        ? "justify-between px-0.5"
+                        : "justify-between bg-[#F5EDDA] p-2.5 rounded-2xl border border-[#C5A059] shadow-xs"
+                  )}
+                >
                   <button
                     type="button"
                     onClick={() => setIsColumnConfigOpen(true)}
-                    className="flex items-center gap-2 bg-[#FAF7F0] hover:bg-white text-[#1A1D20] font-black uppercase text-[9.5px] tracking-wider px-3.5 py-1.5 rounded-xl shadow-xs border border-[#C5A059] transition-all cursor-pointer select-none active:scale-95"
+                    className={cn(
+                      "flex items-center gap-2 font-black uppercase text-[9.5px] tracking-wider px-3.5 py-1.5 transition-all cursor-pointer select-none active:scale-95",
+                      emailTemplate === "clean"
+                        ? "bg-white hover:bg-[#FAF9F7] text-[#1C1917] rounded-xl border border-[#C5A059] shadow-2xs"
+                        : emailTemplate === "carmim"
+                          ? "bg-gradient-to-b from-white to-[#F4ECD9] hover:to-[#EFE3C5] text-[#1A1D20] rounded-full border border-[#C5A059] shadow-xs"
+                          : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] rounded-xl border border-[#C5A059] shadow-xs"
+                    )}
                     title="Mover colunas e ajustar tamanhos manualmente"
                   >
                     <Sliders size={13} className="text-[#B8860B]" />
-                    <span>⚙️ Organizar Colunas & Tamanhos</span>
+                    <span>Organizar Colunas & Tamanhos</span>
                   </button>
                   <div className="flex items-center gap-2">
                     {numCarretas === 1 ? (
@@ -4246,9 +4745,16 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             setUma2("");
                           }
                         }}
-                        className="flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer select-none active:scale-95 bg-[#FAF7F0] hover:bg-white text-[#1A1D20] border border-[#C5A059]"
+                        className={cn(
+                          "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3.5 py-1.5 transition-all cursor-pointer select-none active:scale-95",
+                          emailTemplate === "clean"
+                            ? "bg-[#8E101A] hover:bg-[#730C14] text-white rounded-xl shadow-xs"
+                            : emailTemplate === "carmim"
+                              ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] hover:to-[#E7D4A3] text-[#1A1D20] rounded-full border border-[#C5A059] shadow-xs"
+                              : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] rounded-xl border border-[#C5A059] shadow-xs"
+                        )}
                       >
-                        <Plus size={12} className="stroke-[3] text-emerald-700" /> Adicionar Segunda Carreta
+                        <Plus size={12} className={cn("stroke-[3]", emailTemplate === "clean" ? "text-white" : emailTemplate === "carmim" ? "text-[#8E101A]" : "text-emerald-700")} /> Adicionar Segunda Carreta
                       </button>
                     ) : (
                       <>
@@ -4260,7 +4766,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                               setProduto2("");
                               setUma2("");
                             }}
-                            className="flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer select-none active:scale-95 bg-[#FAF7F0] hover:bg-white text-[#1A1D20] border border-[#C5A059]"
+                            className={cn(
+                              "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
+                              emailTemplate === "carmim"
+                                ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] text-[#1A1D20] border border-[#C5A059] rounded-full"
+                                : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] border border-[#C5A059] rounded-xl"
+                            )}
                           >
                             <Plus size={12} className="stroke-[3] text-emerald-700" /> Adicionar Isca
                           </button>
@@ -4277,7 +4788,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                               }
                               setSidebarEmbarque2("none");
                             }}
-                            className="flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer select-none active:scale-95 bg-[#FAF7F0] hover:bg-white text-[#C91F2D] border border-[#C5A059]"
+                            className={cn(
+                              "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
+                              emailTemplate === "carmim"
+                                ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] text-[#C91F2D] border border-[#C5A059] rounded-full"
+                                : "bg-[#FAF7F0] hover:bg-white text-[#C91F2D] border border-[#C5A059] rounded-xl"
+                            )}
                           >
                             <Minus size={12} className="stroke-[3] text-[#C91F2D]" /> Sem Isca
                           </button>
@@ -4289,7 +4805,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             setNfFim("");
                             setSidebarEmbarque2("none");
                           }}
-                          className="flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer select-none active:scale-95 bg-[#FAF7F0] hover:bg-white text-[#77736B] border border-[#C5A059]"
+                          className={cn(
+                            "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
+                            emailTemplate === "carmim"
+                              ? "bg-gradient-to-b from-white to-[#F4ECD9] text-[#665F54] border border-[#C5A059] rounded-full"
+                              : "bg-[#FAF7F0] hover:bg-white text-[#77736B] border border-[#C5A059] rounded-xl"
+                          )}
                         >
                           <Minus size={12} className="stroke-[3]" /> Remover Segunda Carreta
                         </button>
@@ -4298,9 +4819,100 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   </div>
                 </div>
 
-                {/* PAINEL CORPORATIVO GRAFITE & DOURADO PRINCIPAL */}
+                {/* CLEAN BRANCO: 3 CARDS FLUTUANTES SEPARADOS (NF, TRANSPORTADORA, CLIENTE/VALOR) */}
+                {emailTemplate === "clean" && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                    {/* Card 1: NF */}
+                    <div className="bg-white border border-[#E7E3DB] border-b-2 border-b-[#C5A059] rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-[#F9F3E6] text-[#B8860B] flex items-center justify-center shrink-0">
+                        <FileText size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#78716C]">NÚMERO DA NF</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={nfInicio}
+                            onChange={(e) => setNfInicio(e.target.value.replace(/-/g, ""))}
+                            spellCheck={false}
+                            autoCorrect="off"
+                            className="w-full font-black bg-transparent border-none outline-none text-[13.5px] text-[#1C1917] tabular-nums"
+                            placeholder="3004567"
+                          />
+                          {numCarretas === 2 && isca2 !== "SEM ISCA" && (
+                            <input
+                              type="text"
+                              value={nfFim}
+                              onChange={(e) => setNfFim(e.target.value.replace(/-/g, ""))}
+                              spellCheck={false}
+                              autoCorrect="off"
+                              className="w-full font-black bg-transparent border-l border-[#E7E3DB] pl-1.5 outline-none text-[13.5px] text-[#1C1917] tabular-nums"
+                              placeholder="3004566"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Card 2: Transportadora */}
+                    <div className="bg-white border border-[#E7E3DB] border-b-2 border-b-[#C5A059] rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3 relative">
+                      <div className="w-9 h-9 rounded-full bg-[#F9F3E6] text-[#B8860B] flex items-center justify-center shrink-0">
+                        <Truck size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#78716C]">TRANSPORTADORA</span>
+                        <div className="relative flex items-center">
+                          <select
+                            value={transportadora}
+                            onChange={(e) => handleTableTranspChange(e.target.value)}
+                            className="w-full font-black uppercase bg-transparent border-none outline-none text-[13px] cursor-pointer text-[#1C1917] pr-5 appearance-none"
+                          >
+                            <option value="">GTMINAS</option>
+                            {sortedTransportadoras.map((t, index) => (
+                              <option key={`transp-clean-${index}-${t}`} value={t} className="text-[#1A1D20] uppercase text-xs font-semibold">
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={14} className="text-[#78716C] absolute right-0 pointer-events-none" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Card 3: Cliente / Valor da Carga */}
+                    <div className="bg-white border border-[#E7E3DB] border-b-2 border-b-[#C5A059] rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-[#F9F3E6] text-[#B8860B] flex items-center justify-center shrink-0">
+                        <Building2 size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#78716C]">
+                          {!isValorCargaEmpty(valorCarga) ? "VALOR DA CARGA" : "CLIENTE"}
+                        </span>
+                        <input
+                          type="text"
+                          value={valorCarga}
+                          onChange={(e) => setValorCarga(e.target.value)}
+                          spellCheck={false}
+                          autoCorrect="off"
+                          className="w-full font-black uppercase text-[#1C1917] bg-transparent border-none outline-none text-[13px] tabular-nums placeholder:text-[#1C1917] placeholder:font-black"
+                          placeholder="CAFE TRES CORAÇÕES"
+                          title="Valor da Carga (NF) - Quando vazia exibe: CAFE TRES CORAÇÕES"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* PAINEL PRINCIPAL (GRAFITE, CARMIM OU CLEAN TABELA 1) */}
                 <div 
-                  className="w-full rounded-2xl overflow-hidden shadow-[0_12px_30px_rgba(0,0,0,0.4)] mb-3 bg-[#121417] border border-[#C5A059] tabular-nums"
+                  className={cn(
+                    "w-full rounded-2xl overflow-hidden tabular-nums",
+                    emailTemplate === "clean"
+                      ? "mb-4 bg-white border border-[#E6E2DA] shadow-xs"
+                      : emailTemplate === "carmim"
+                        ? "mb-3.5 bg-white border border-[#C5A059] shadow-[0_8px_24px_rgba(92,15,24,0.14)]"
+                        : "mb-3 bg-[#121417] border border-[#C5A059] shadow-[0_12px_30px_rgba(0,0,0,0.4)]"
+                  )}
                   style={{
                     fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                     WebkitFontSmoothing: 'antialiased',
@@ -4308,107 +4920,189 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                     textRendering: 'geometricPrecision'
                   }}
                 >
-                  {/* BLOCO SUPERIOR GRAFITE & DOURADO: NF, TRANSPORTADORA, VALOR DA CARGA */}
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-0 border-b border-[#C5A059]" style={{ background: 'linear-gradient(135deg, #181A1D 0%, #202429 50%, #181A1D 100%)' }}>
-                    {/* MODULE 1: NÚMERO DA NF */}
-                    <div className="md:col-span-5 p-2.5 sm:p-3 border-b md:border-b-0 md:border-r border-[#3F3B32] flex items-center justify-between gap-3 relative">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
-                          <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
-                            <FileText size={16} className="text-[#D4AF37]" />
-                          </div>
+                  {/* BLOCO SUPERIOR (GRAFITE OU CARMIM): NF, TRANSPORTADORA, VALOR/EMPRESA */}
+                  {emailTemplate !== "clean" && (
+                    <div
+                      className="grid grid-cols-1 md:grid-cols-12 gap-0 border-b border-[#C5A059]"
+                      style={{
+                        background:
+                          emailTemplate === "carmim"
+                            ? "linear-gradient(90deg, #740A13 0%, #9E1420 50%, #6A0811 100%)"
+                            : "linear-gradient(135deg, #181A1D 0%, #202429 50%, #181A1D 100%)",
+                      }}
+                    >
+                      {/* MODULE 1: NÚMERO DA NF */}
+                      <div
+                        className={cn(
+                          "md:col-span-5 p-2.5 sm:p-3 border-b md:border-b-0 md:border-r flex items-center justify-between gap-3 relative",
+                          emailTemplate === "carmim" ? "border-white/20" : "border-[#3F3B32]"
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          {emailTemplate === "carmim" ? (
+                            <div className="w-8 h-8 rounded-full border border-[#E5C27A] bg-[#54070D]/70 flex items-center justify-center shrink-0">
+                              <FileText size={15} className="text-[#F3D37A]" />
+                            </div>
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
+                              <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
+                                <FileText size={16} className="text-[#D4AF37]" />
+                              </div>
+                            </div>
+                          )}
+                          <span
+                            className={cn(
+                              "font-semibold text-[11px] uppercase tracking-[0.07em] select-none",
+                              emailTemplate === "carmim" ? "text-white font-bold" : "text-[#E5C27A]"
+                            )}
+                          >
+                            NÚMERO DA NF:
+                          </span>
                         </div>
-                        <span className="font-semibold text-[#E5C27A] text-[11px] uppercase tracking-[0.07em] select-none">
-                          NÚMERO DA NF:
-                        </span>
-                      </div>
-                      <div className="bg-[#121417] rounded-xl px-3 py-1.5 border border-[#C5A059] shadow-inner flex flex-col items-center justify-center min-w-[130px] sm:min-w-[150px]">
-                        <input
-                          type="text"
-                          value={nfInicio}
-                          onChange={(e) => setNfInicio(e.target.value.replace(/-/g, ""))}
-                          spellCheck={false}
-                          autoCorrect="off"
-                          className="w-full text-center font-bold bg-transparent border-none outline-none text-[13px] text-white tracking-[0.03em] tabular-nums"
-                          placeholder="3004567"
-                          title="NF Início"
-                        />
-                        {numCarretas === 2 && isca2 !== "SEM ISCA" && (
+                        <div
+                          className={cn(
+                            "rounded-xl px-3 py-1.5 border shadow-inner flex flex-col items-center justify-center min-w-[130px] sm:min-w-[150px]",
+                            emailTemplate === "carmim"
+                              ? "bg-[#2C0508] border-[#D4AF37]"
+                              : "bg-[#121417] border-[#C5A059]"
+                          )}
+                        >
                           <input
                             type="text"
-                            value={nfFim}
-                            onChange={(e) => setNfFim(e.target.value.replace(/-/g, ""))}
+                            value={nfInicio}
+                            onChange={(e) => setNfInicio(e.target.value.replace(/-/g, ""))}
                             spellCheck={false}
                             autoCorrect="off"
-                            className="w-full text-center font-bold bg-transparent border-none outline-none text-[13px] text-white tracking-[0.03em] tabular-nums mt-0.5 border-t border-[#C5A059]"
-                            placeholder="3004566"
-                            title="NF Fim"
+                            className="w-full text-center font-bold bg-transparent border-none outline-none text-[13px] text-white tracking-[0.03em] tabular-nums"
+                            placeholder="3004567"
+                            title="NF Início"
                           />
-                        )}
-                      </div>
-                    </div>
-
-                    {/* MODULE 2: TRANSPORTADORA */}
-                    <div className="md:col-span-4 p-2.5 sm:p-3 border-b md:border-b-0 md:border-r border-[#3F3B32] flex items-center justify-between gap-3 relative">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
-                          <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
-                            <Truck size={16} className="text-[#D4AF37]" />
-                          </div>
+                          {numCarretas === 2 && isca2 !== "SEM ISCA" && (
+                            <input
+                              type="text"
+                              value={nfFim}
+                              onChange={(e) => setNfFim(e.target.value.replace(/-/g, ""))}
+                              spellCheck={false}
+                              autoCorrect="off"
+                              className="w-full text-center font-bold bg-transparent border-none outline-none text-[13px] text-white tracking-[0.03em] tabular-nums mt-0.5 border-t border-[#C5A059]"
+                              placeholder="3004566"
+                              title="NF Fim"
+                            />
+                          )}
                         </div>
-                        <span className="font-semibold text-[#E5C27A] text-[11px] uppercase tracking-[0.07em] select-none">
-                          TRANSPORTADORA:
-                        </span>
                       </div>
-                      <div className="bg-[#121417] rounded-xl px-2.5 py-1.5 border border-[#C5A059] shadow-inner flex items-center justify-between flex-1 max-w-[170px] relative">
-                        <select
-                          value={transportadora}
-                          onChange={(e) => handleTableTranspChange(e.target.value)}
-                          className="w-full text-center font-bold uppercase bg-transparent border-none outline-none text-[13px] cursor-pointer text-white tracking-[0.03em] pr-4 appearance-none"
+
+                      {/* MODULE 2: TRANSPORTADORA */}
+                      <div
+                        className={cn(
+                          "md:col-span-4 p-2.5 sm:p-3 border-b md:border-b-0 md:border-r flex items-center justify-between gap-3 relative",
+                          emailTemplate === "carmim" ? "border-white/20" : "border-[#3F3B32]"
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          {emailTemplate === "carmim" ? (
+                            <div className="w-8 h-8 rounded-full border border-[#E5C27A] bg-[#54070D]/70 flex items-center justify-center shrink-0">
+                              <Truck size={15} className="text-[#F3D37A]" />
+                            </div>
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
+                              <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
+                                <Truck size={16} className="text-[#D4AF37]" />
+                              </div>
+                            </div>
+                          )}
+                          <span
+                            className={cn(
+                              "font-semibold text-[11px] uppercase tracking-[0.07em] select-none",
+                              emailTemplate === "carmim" ? "text-white font-bold" : "text-[#E5C27A]"
+                            )}
+                          >
+                            TRANSPORTADORA:
+                          </span>
+                        </div>
+                        <div
+                          className={cn(
+                            "rounded-xl px-2.5 py-1.5 border shadow-inner flex items-center justify-between flex-1 max-w-[170px] relative",
+                            emailTemplate === "carmim"
+                              ? "bg-[#2C0508] border-[#D4AF37]"
+                              : "bg-[#121417] border-[#C5A059]"
+                          )}
                         >
-                          <option value="">GTMINAS</option>
-                          {sortedTransportadoras.map((t, index) => (
-                            <option key={`transp-2-${index}-${t}`} value={t} className="text-[#1A1D20] uppercase text-xs font-semibold">
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown size={14} className="text-[#C5A059] absolute right-2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* MODULE 3: VALOR DA CARGA / CAFE TRES CORAÇÕES */}
-                    <div className="md:col-span-3 p-2.5 sm:p-3 flex items-center justify-between gap-2 sm:gap-3 relative bg-[linear-gradient(135deg,#1F2328_0%,#181A1D_100%)] min-w-0">
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
-                          <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
-                            <Coins size={16} className="text-[#D4AF37]" />
-                          </div>
+                          <select
+                            value={transportadora}
+                            onChange={(e) => handleTableTranspChange(e.target.value)}
+                            className="w-full text-center font-bold uppercase bg-transparent border-none outline-none text-[13px] cursor-pointer text-white tracking-[0.03em] pr-4 appearance-none"
+                          >
+                            <option value="">GTMINAS</option>
+                            {sortedTransportadoras.map((t, index) => (
+                              <option key={`transp-2-${index}-${t}`} value={t} className="text-[#1A1D20] uppercase text-xs font-semibold">
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={14} className="text-[#C5A059] absolute right-2 pointer-events-none" />
                         </div>
-                        {!isValorCargaEmpty(valorCarga) && (
-                          <div className="flex flex-col text-left">
-                            <span className="font-semibold text-[#E5C27A] text-[11px] uppercase tracking-[0.07em] leading-none">
-                              VALOR DA CARGA:
-                            </span>
-                          </div>
-                        )}
                       </div>
-                      <div className="bg-[#121417] rounded-xl px-2.5 sm:px-3 py-1.5 border border-[#C5A059] shadow-inner flex items-center justify-center min-w-0 flex-1">
-                        <input
-                          type="text"
-                          value={valorCarga}
-                          onChange={(e) => setValorCarga(e.target.value)}
-                          spellCheck={false}
-                          autoCorrect="off"
-                          className="w-full text-right font-bold uppercase text-white bg-transparent border-none outline-none text-[13px] tracking-[0.03em] tabular-nums hover:bg-black/40 focus:bg-black rounded px-1 transition-all placeholder:text-[#E5C27A] placeholder:font-bold"
-                          placeholder="CAFE TRES CORAÇÕES"
-                          title="Valor da Carga (NF) - Quando vazia exibe: CAFE TRES CORAÇÕES"
-                        />
+
+                      {/* MODULE 3: VALOR DA CARGA / EMPRESA (CAFE TRES CORAÇÕES) */}
+                      <div
+                        className={cn(
+                          "md:col-span-3 p-2.5 sm:p-3 flex items-center justify-between gap-2 sm:gap-3 relative min-w-0",
+                          emailTemplate === "grafite" && "bg-[linear-gradient(135deg,#1F2328_0%,#181A1D_100%)]"
+                        )}
+                      >
+                        <div className="flex items-center gap-2 shrink-0">
+                          {emailTemplate === "carmim" ? (
+                            <div className="w-8 h-8 rounded-full border border-[#E5C27A] bg-[#54070D]/70 flex items-center justify-center shrink-0">
+                              <Coins size={15} className="text-[#F3D37A]" />
+                            </div>
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#F59E0B] via-[#C5A059] to-[#8C6D2B] p-[1.5px] shadow-sm flex items-center justify-center shrink-0">
+                              <div className="w-full h-full rounded-full bg-[#181A1D] flex items-center justify-center">
+                                <Coins size={16} className="text-[#D4AF37]" />
+                              </div>
+                            </div>
+                          )}
+                          {(!isValorCargaEmpty(valorCarga) || emailTemplate === "carmim") && (
+                            <div className="flex flex-col text-left">
+                              <span
+                                className={cn(
+                                  "font-semibold text-[11px] uppercase tracking-[0.07em] leading-none",
+                                  emailTemplate === "carmim" ? "text-white font-bold" : "text-[#E5C27A]"
+                                )}
+                              >
+                                {!isValorCargaEmpty(valorCarga) ? "VALOR DA CARGA:" : "EMPRESA:"}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          className={cn(
+                            "rounded-xl px-2.5 sm:px-3 py-1.5 border shadow-inner flex items-center justify-center min-w-0 flex-1",
+                            emailTemplate === "carmim"
+                              ? "bg-[#2C0508] border-[#D4AF37]"
+                              : "bg-[#121417] border-[#C5A059]"
+                          )}
+                        >
+                          <input
+                            type="text"
+                            value={valorCarga}
+                            onChange={(e) => setValorCarga(e.target.value)}
+                            spellCheck={false}
+                            autoCorrect="off"
+                            className={cn(
+                              "w-full font-bold uppercase text-white bg-transparent border-none outline-none text-[13px] tracking-[0.03em] tabular-nums hover:bg-black/40 focus:bg-black rounded px-1 transition-all placeholder:font-bold",
+                              emailTemplate === "carmim" ? "text-center placeholder:text-white/95" : "text-right placeholder:text-[#E5C27A]"
+                            )}
+                            placeholder="CAFE TRES CORAÇÕES"
+                            title="Valor da Carga (NF) - Quando vazia exibe: CAFE TRES CORAÇÕES"
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* TABELA 1 & 2 CONTÊINER COM NITIDEZ E ALTA DEFINIÇÃO */}
+                  {/* TABELA 1 & (NO GRAFITE TAMBÉM TABELA 2 JUNTA) */}
                   <div className="w-full overflow-x-auto scrollbar-thin scrollbar-thumb-[#C5A059]/40">
                     {/* TABELA 1 CORPO PRINCIPAL */}
                     <table 
@@ -4421,16 +5115,37 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       }}
                     >
                       <thead>
-                        {/* Row: Corporate Graphite Column Headings */}
-                        <tr className="border-b text-white text-center font-semibold uppercase text-[11.5px] tracking-[0.06em] h-[42px] shadow-xs" style={{ background: 'linear-gradient(180deg, #22262B 0%, #181A1D 100%)', borderColor: '#C5A059' }}>
+                        <tr
+                          className={cn(
+                            "border-b text-center font-semibold uppercase text-[11.5px] tracking-[0.06em] h-[42px]",
+                            emailTemplate === "clean"
+                              ? "bg-[#F4F2ED] text-[#3F3A34] border-[#E6E2DA]"
+                              : emailTemplate === "carmim"
+                                ? "text-white border-b-2 border-[#A31521]"
+                                : "text-white border-[#C5A059] shadow-xs"
+                          )}
+                          style={
+                            emailTemplate === "clean"
+                              ? undefined
+                              : emailTemplate === "carmim"
+                                ? { background: "linear-gradient(180deg, #212428 0%, #141618 100%)" }
+                                : { background: "linear-gradient(180deg, #22262B 0%, #181A1D 100%)" }
+                          }
+                        >
                           {table1ColumnOrder.map((colKey, idx) => {
                             const col = TABLE1_COLS[colKey];
                             const widthVal = table1ColumnWidths[colKey] || col.defaultWidth;
+                            const iconColor = emailTemplate === "clean" ? "text-[#B8860B]" : "text-[#E5C27A]";
                             return (
                               <th
                                 key={colKey}
                                 className={cn(
-                                  "border-r border-[#C5A059]/60 p-1.5 align-middle text-center uppercase relative group/col select-none",
+                                  "p-1.5 align-middle text-center uppercase relative group/col select-none border-r",
+                                  emailTemplate === "clean"
+                                    ? "border-[#D8D2C7]"
+                                    : emailTemplate === "carmim"
+                                      ? "border-[#4A505A]"
+                                      : "border-[#C5A059]/60",
                                   idx === table1ColumnOrder.length - 1 && "border-r-0"
                                 )}
                                 style={{ width: `${widthVal}%` }}
@@ -4440,21 +5155,26 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                     type="button"
                                     onClick={() => moveColumnTable1(idx, 'left')}
                                     disabled={idx === 0}
-                                    className="opacity-0 group-hover/col:opacity-100 hover:opacity-100 transition-opacity bg-[#D4AF37]/20 hover:bg-[#D4AF37]/40 text-[#E5C27A] rounded p-0.5 text-[8px] cursor-pointer disabled:opacity-0"
+                                    className="opacity-0 group-hover/col:opacity-100 hover:opacity-100 transition-opacity bg-[#D4AF37]/20 hover:bg-[#D4AF37]/40 text-[#C5A059] rounded p-0.5 text-[8px] cursor-pointer disabled:opacity-0"
                                     title="Mover Coluna para Esquerda"
                                   >
                                     ◀
                                   </button>
-                                  <span className="truncate flex-1 text-center flex items-center justify-center gap-1.5 font-semibold text-white text-[11.5px] tracking-[0.06em]">
-                                    {colKey === 'motorista' && <User size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'cavalo' && <Truck size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'carretas' && <Container size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'isca' && <Barcode size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'produto' && <Package size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'uma' && <FileText size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'destino' && <MapPin size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    {colKey === 'data' && <Calendar size={13} className="text-[#E5C27A] shrink-0 inline-block" />}
-                                    <span className="font-semibold text-white tracking-[0.06em]">{col.label}</span>
+                                  <span
+                                    className={cn(
+                                      "truncate flex-1 text-center flex items-center justify-center gap-1.5 font-semibold text-[11.5px] tracking-[0.06em]",
+                                      emailTemplate === "clean" ? "text-[#3F3A34]" : "text-white"
+                                    )}
+                                  >
+                                    {colKey === 'motorista' && <User size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'cavalo' && <Truck size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'carretas' && <Container size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'isca' && <Barcode size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'produto' && <Package size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'uma' && <FileText size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'destino' && <MapPin size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    {colKey === 'data' && <Calendar size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
+                                    <span className="font-semibold tracking-[0.06em]">{col.label}</span>
                                   </span>
                                   <div className="flex items-center gap-0.5 opacity-0 group-hover/col:opacity-100 hover:opacity-100 transition-opacity">
                                     <button
@@ -4491,12 +5211,13 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       </thead>
                       <tbody>
                         {/* Rows of data with reordered columns */}
-                        <tr className="border-b border-[#E5D5B5] text-center text-[12.5px] h-[42px] bg-white">
+                        <tr className={cn("border-b text-center text-[12.5px] h-[42px] bg-white", emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]")}>
                           {table1ColumnOrder.map((colKey) => {
+                            const cellColBorder = emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
                             switch (colKey) {
                               case 'motorista':
                                 return (
-                                  <td key={colKey} rowSpan={numCarretas} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} rowSpan={numCarretas} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <textarea
                                       value={motorista}
                                       onChange={(e) => handleTableMotoristaChange(e.target.value)}
@@ -4509,7 +5230,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'cavalo':
                                 return (
-                                  <td key={colKey} rowSpan={numCarretas} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} rowSpan={numCarretas} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={cavalo}
@@ -4524,7 +5245,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'carretas':
                                 return (
-                                  <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 align-middle">
+                                  <td key={colKey} className={cn("border-r p-1.5 align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={carreta1}
@@ -4538,7 +5259,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'isca':
                                 return (
-                                  <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={isca1}
@@ -4552,7 +5273,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'produto':
                                 return (
-                                  <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={produto1}
@@ -4566,7 +5287,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'uma':
                                 return (
-                                  <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={uma1}
@@ -4580,7 +5301,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 );
                               case 'destino':
                                 return (
-                                  <td key={colKey} rowSpan={numCarretas} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                  <td key={colKey} rowSpan={numCarretas} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                     <input
                                       type="text"
                                       value={destino}
@@ -4614,12 +5335,13 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
 
                         {/* Second row of sub-items (Carreta 2, Isca 2, Prod 2, UMA 2) */}
                         {numCarretas === 2 && (
-                          <tr className="border-b border-[#E5D5B5] text-center text-[12.5px] h-[42px] bg-[#FBF8F1]">
+                          <tr className={cn("border-b text-center text-[12.5px] h-[42px] bg-[#FBF8F1]", emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]")}>
                             {table1ColumnOrder.map((colKey) => {
+                              const cellColBorder = emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
                               switch (colKey) {
                                 case 'carretas':
                                   return (
-                                    <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 align-middle">
+                                    <td key={colKey} className={cn("border-r p-1.5 align-middle", cellColBorder)}>
                                       <input
                                         type="text"
                                         value={carreta2}
@@ -4633,7 +5355,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   );
                                 case 'isca':
                                   return (
-                                    <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                    <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                       <input
                                         type="text"
                                         value={isca2}
@@ -4647,7 +5369,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   );
                                 case 'produto':
                                   return (
-                                    <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                    <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                       <input
                                         type="text"
                                         value={produto2}
@@ -4661,7 +5383,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   );
                                 case 'uma':
                                   return (
-                                    <td key={colKey} className="border-r border-[#E5D5B5] p-1.5 font-semibold uppercase text-[12.5px] align-middle">
+                                    <td key={colKey} className={cn("border-r p-1.5 font-semibold uppercase text-[12.5px] align-middle", cellColBorder)}>
                                       <input
                                         type="text"
                                         value={uma2}
@@ -4682,7 +5404,8 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       </tbody>
                     </table>
 
-                    {/* TABLE 2: PARAMETRIZAÇÃO DAS ISCAS CORPORATIVA DOURADA & GRAFITE */}
+                    {/* NO TEMPLATE GRAFITE: TABELA 2 FICA JUNTO NO MESMO BLOCO */}
+                    {emailTemplate === "grafite" && (
                     <table 
                       className="w-full border-collapse text-[12.5px] text-[#0F172A] table-fixed min-w-[980px] mt-0 tabular-nums"
                       style={{
@@ -4948,8 +5671,275 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                         </tr>
                       </tbody>
                     </table>
+                    )}
                   </div>
                 </div>
+
+                {/* CARMIM & PRETO: TABELA 2 SEPARADA COM CABEÇALHO VERMELHO CARMIM E SUBCABEÇALHO PRETO */}
+                {emailTemplate === "carmim" && (
+                  <div className="w-full rounded-2xl overflow-hidden border border-[#C5A059] shadow-[0_6px_18px_rgba(92,65,18,0.12)] bg-white mb-4 tabular-nums">
+                    <div className="w-full overflow-x-auto scrollbar-thin scrollbar-thumb-[#C5A059]/40">
+                      <table
+                        className="w-full border-collapse text-[12.5px] text-[#0F172A] table-fixed min-w-[980px] tabular-nums"
+                        style={{
+                          fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                          WebkitFontSmoothing: 'antialiased',
+                          MozOsxFontSmoothing: 'grayscale',
+                          textRendering: 'geometricPrecision'
+                        }}
+                      >
+                        <tbody>
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="text-left font-black text-white px-4 py-2.5 uppercase text-[13px] tracking-[0.06em] border-b border-[#141618]"
+                              style={{ background: "linear-gradient(90deg, #740A13 0%, #9E1420 50%, #6A0811 100%)" }}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-6 h-6 rounded-full bg-[#1A1D20] border border-[#E5C27A] flex items-center justify-center text-[#F3D37A] text-xs shadow-sm">
+                                  ⚙
+                                </div>
+                                <span className="select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
+                                  PARAMETRIZAÇÃO DAS ISCAS
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                          <tr className="text-white text-center font-semibold text-[11px] tracking-[0.04em] h-[36px] border-b-2 border-[#A31521]" style={{ background: "linear-gradient(180deg, #212428 0%, #141618 100%)" }}>
+                            {table2ColumnOrder.map((colKey, idx) => {
+                              const col = TABLE2_COLS[colKey];
+                              const widthVal = table2ColumnWidths[colKey] || col.defaultWidth;
+                              return (
+                                <td
+                                  key={`carmim-h-${colKey}`}
+                                  className={cn(
+                                    "border-r border-[#4A505A] p-1.5 uppercase align-middle relative group/col2 select-none font-bold text-white",
+                                    idx === table2ColumnOrder.length - 1 && "border-r-0"
+                                  )}
+                                  style={{ width: `${widthVal}%` }}
+                                >
+                                  <div className="flex items-center justify-between px-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => moveColumnTable2(idx, 'left')}
+                                      disabled={idx === 0}
+                                      className="opacity-0 group-hover/col2:opacity-100 hover:opacity-100 transition-opacity bg-[#2D333B] text-[#E6C575] rounded p-0.5 text-[8px] cursor-pointer disabled:opacity-0"
+                                    >
+                                      ◀
+                                    </button>
+                                    <span className="truncate flex-1 text-center flex items-center justify-center gap-1.5 font-bold text-white">
+                                      {colKey === 'isca' && <><Barcode size={12} className="text-[#E5C27A] shrink-0" /><span>PLACA / CÓDIGO DE VENDA</span></>}
+                                      {colKey === 'endereco' && <><MapPin size={12} className="text-[#E5C27A] shrink-0" /><span>ENDEREÇO APROXIMADO DA POSIÇÃO</span></>}
+                                      {colKey === 'data' && <><Calendar size={12} className="text-[#E5C27A] shrink-0" /><span>DATA POSIÇÃO</span></>}
+                                      {colKey === 'bateria' && <><Battery size={12} className="text-[#E5C27A] shrink-0" /><span>BATERIA ISCA - RF</span></>}
+                                    </span>
+                                    <div className="flex items-center gap-0.5 opacity-0 group-hover/col2:opacity-100 hover:opacity-100 transition-opacity">
+                                      <button type="button" onClick={() => resizeColumnTable2(colKey, -2)} className="bg-[#2D333B] text-[#E6C575] rounded px-1 text-[8px] font-bold cursor-pointer">-</button>
+                                      <button type="button" onClick={() => resizeColumnTable2(colKey, 2)} className="bg-[#2D333B] text-[#E6C575] rounded px-1 text-[8px] font-bold cursor-pointer">+</button>
+                                      <button type="button" onClick={() => moveColumnTable2(idx, 'right')} disabled={idx === table2ColumnOrder.length - 1} className="bg-[#2D333B] text-[#E6C575] rounded p-0.5 text-[8px] cursor-pointer disabled:opacity-0">▶</button>
+                                    </div>
+                                  </div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                          {numCarretas === 2 && isca2 !== "SEM ISCA" && (
+                            <tr className="bg-[#FCF9F2] text-center font-semibold text-[#0F172A] h-[40px] border-b border-[#C2CBD6]">
+                              {table2ColumnOrder.map((colKey) => {
+                                switch (colKey) {
+                                  case 'isca':
+                                    return <td key={`carmim-2-${colKey}`} className="border-r border-[#C2CBD6] p-2 font-black uppercase text-[13px] text-center text-[#D92332]">{isca2DisplayCode}</td>;
+                                  case 'endereco':
+                                    return (
+                                      <td key={`carmim-2-${colKey}`} className="border-r border-[#C2CBD6] p-2 text-left font-semibold text-[12.5px]">
+                                        <textarea
+                                          value={isca2Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")}
+                                          onChange={(e) => setIsca2Endereco(e.target.value)}
+                                          rows={1}
+                                          spellCheck={false}
+                                          className={cn("w-full bg-transparent border-none outline-none hover:bg-white focus:bg-white rounded px-1.5 py-1 text-[12.5px] uppercase resize-y font-semibold", !pastePlanilha.trim() && !isca2Endereco ? "text-[#C91F2D]" : "text-[#0F172A]")}
+                                          placeholder="Endereço da Isca 2..."
+                                        />
+                                      </td>
+                                    );
+                                  case 'data':
+                                    return (
+                                      <td key={`carmim-2-${colKey}`} className="border-r border-[#C2CBD6] p-2 text-center font-semibold text-[12.5px]">
+                                        <input type="text" value={isca2Data} onChange={(e) => setIsca2Data(e.target.value)} spellCheck={false} className="w-full bg-transparent border-none outline-none hover:bg-white focus:bg-white rounded px-1.5 py-1 text-[12.5px] text-center text-[#0F172A] font-semibold tabular-nums" placeholder="Data/Hora..." />
+                                      </td>
+                                    );
+                                  case 'bateria': {
+                                    const text2 = isca2Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
+                                    return (
+                                      <td key={`carmim-2-${colKey}`} className="p-2 text-center font-semibold text-[12.5px]">
+                                        {text2.includes("temporariamente fora do ar") ? null : (
+                                          <div className="flex items-center justify-center gap-1.5 mx-auto w-fit">
+                                            <input type="text" value={isca2Bateria} onChange={(e) => setIsca2Bateria(e.target.value)} spellCheck={false} className="w-12 bg-transparent border-none outline-none text-[12.5px] text-center text-[#16A34A] font-bold tabular-nums" placeholder="100%" />
+                                            <div className="relative flex items-center shrink-0">
+                                              <Battery className="w-4 h-4 text-emerald-600 fill-emerald-600/20" />
+                                              <div className="absolute left-[2px] top-[5.5px] h-[5px] bg-emerald-500 rounded-[1px]" style={{ width: `${Math.min(100, parseInt(isca2Bateria) || 100) * 0.09}px` }} />
+                                            </div>
+                                          </div>
+                                        )}
+                                      </td>
+                                    );
+                                  }
+                                  default:
+                                    return null;
+                                }
+                              })}
+                            </tr>
+                          )}
+                          <tr className="bg-white text-center font-semibold text-[#0F172A] h-[40px]">
+                            {table2ColumnOrder.map((colKey) => {
+                              switch (colKey) {
+                                case 'isca':
+                                  return <td key={`carmim-1-${colKey}`} className="border-r border-[#C2CBD6] p-2 font-black uppercase text-[13px] text-center text-[#D92332]">{isca1DisplayCode}</td>;
+                                case 'endereco':
+                                  return (
+                                    <td key={`carmim-1-${colKey}`} className="border-r border-[#C2CBD6] p-2 text-left font-semibold text-[12.5px]">
+                                      <textarea
+                                        value={isca1Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "")}
+                                        onChange={(e) => setIsca1Endereco(e.target.value)}
+                                        rows={1}
+                                        spellCheck={false}
+                                        className={cn("w-full bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white rounded px-1.5 py-1 text-[12.5px] uppercase resize-y font-semibold", !pastePlanilha.trim() && !isca1Endereco ? "text-[#C91F2D]" : "text-[#0F172A]")}
+                                        placeholder="Endereço da Isca 1..."
+                                      />
+                                    </td>
+                                  );
+                                case 'data':
+                                  return (
+                                    <td key={`carmim-1-${colKey}`} className="border-r border-[#C2CBD6] p-2 text-center font-semibold text-[12.5px]">
+                                      <input type="text" value={isca1Data} onChange={(e) => setIsca1Data(e.target.value)} spellCheck={false} className="w-full bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white rounded px-1.5 py-1 text-[12.5px] text-center text-[#0F172A] font-semibold tabular-nums" placeholder="Data/Hora..." />
+                                    </td>
+                                  );
+                                case 'bateria': {
+                                  const text1 = isca1Endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
+                                  return (
+                                    <td key={`carmim-1-${colKey}`} className="p-2 text-center font-semibold text-[12.5px]">
+                                      {text1.includes("temporariamente fora do ar") ? null : (
+                                        <div className="flex items-center justify-center gap-1.5 mx-auto w-fit">
+                                          <input type="text" value={isca1Bateria} onChange={(e) => setIsca1Bateria(e.target.value)} spellCheck={false} className="w-12 bg-transparent border-none outline-none text-[12.5px] text-center text-[#16A34A] font-bold tabular-nums" placeholder="100%" />
+                                          <div className="relative flex items-center shrink-0">
+                                            <Battery className="w-4 h-4 text-emerald-600 fill-emerald-600/20" />
+                                            <div className="absolute left-[2px] top-[5.5px] h-[5px] bg-emerald-500 rounded-[1px]" style={{ width: `${Math.min(100, parseInt(isca1Bateria) || 100) * 0.09}px` }} />
+                                          </div>
+                                        </div>
+                                      )}
+                                    </td>
+                                  );
+                                }
+                                default:
+                                  return null;
+                              }
+                            })}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* CLEAN BRANCO: PARAMETRIZAÇÃO DAS ISCAS EM MINI-CARDS */}
+                {emailTemplate === "clean" && (
+                  <div className="w-full rounded-2xl border border-[#E6E2DA] bg-white p-4 shadow-xs mb-4">
+                    <div className="flex items-center gap-2.5 mb-3.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#8E101A] text-white flex items-center justify-center shadow-xs font-bold text-xs shrink-0">
+                        ◎
+                      </div>
+                      <span className="font-black text-[12px] tracking-[0.06em] uppercase text-[#1C1917] shrink-0">
+                        PARAMETRIZAÇÃO DAS ISCAS
+                      </span>
+                      <div className="flex-1 h-[1.5px] bg-[#C5A059]/60" />
+                    </div>
+
+                    <div className="flex flex-col gap-2.5">
+                      {[
+                        ...(numCarretas === 2 && isca2 !== "SEM ISCA"
+                          ? [{ id: "2", code: isca2DisplayCode, endereco: isca2Endereco, setEndereco: setIsca2Endereco, data: isca2Data, setData: setIsca2Data, bateria: isca2Bateria, setBateria: setIsca2Bateria }]
+                          : []),
+                        { id: "1", code: isca1DisplayCode, endereco: isca1Endereco, setEndereco: setIsca1Endereco, data: isca1Data, setData: setIsca1Data, bateria: isca1Bateria, setBateria: setIsca1Bateria },
+                      ].map((rowItem) => {
+                        const resolvedAddr = rowItem.endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
+                        const isOffline = resolvedAddr.includes("temporariamente fora do ar");
+                        return (
+                          <div key={`clean-isca-${rowItem.id}`} className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                            {table2ColumnOrder.map((colKey, idx) => {
+                              const spanClass =
+                                colKey === "endereco"
+                                  ? "md:col-span-5"
+                                  : colKey === "isca"
+                                    ? "md:col-span-3"
+                                    : colKey === "data"
+                                      ? "md:col-span-2"
+                                      : "md:col-span-2";
+                              return (
+                                <div key={`clean-card-${rowItem.id}-${colKey}`} className={cn("bg-[#FAF9F7] border border-[#E8E4DC] rounded-xl px-3 py-2.5 flex flex-col justify-between group/col2", spanClass)}>
+                                  <div className="flex items-center justify-between gap-1 mb-1">
+                                    <span className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-[#665F56] truncate">
+                                      {colKey === "isca" && <><Barcode size={11} className="text-[#B8860B] shrink-0" /><span>PLACA / CÓDIGO DE VENDA</span></>}
+                                      {colKey === "endereco" && <><MapPin size={11} className="text-[#B8860B] shrink-0" /><span>ENDEREÇO APROXIMADO DA POSIÇÃO</span></>}
+                                      {colKey === "data" && <><Calendar size={11} className="text-[#B8860B] shrink-0" /><span>DATA POSIÇÃO</span></>}
+                                      {colKey === "bateria" && <><Battery size={11} className="text-[#B8860B] shrink-0" /><span>BATERIA ISCA _ RF</span></>}
+                                    </span>
+                                    <div className="flex items-center gap-0.5 opacity-0 group-hover/col2:opacity-100 transition-opacity shrink-0">
+                                      <button type="button" onClick={() => moveColumnTable2(idx, 'left')} disabled={idx === 0} className="bg-[#EFECE6] text-[#3F3A34] rounded px-1 text-[8px] cursor-pointer disabled:opacity-0">◀</button>
+                                      <button type="button" onClick={() => moveColumnTable2(idx, 'right')} disabled={idx === table2ColumnOrder.length - 1} className="bg-[#EFECE6] text-[#3F3A34] rounded px-1 text-[8px] cursor-pointer disabled:opacity-0">▶</button>
+                                    </div>
+                                  </div>
+                                  {colKey === "isca" && (
+                                    <div className="font-black uppercase text-[13.5px] text-[#B91C1C] tracking-[0.03em] tabular-nums">
+                                      {rowItem.code || "---"}
+                                    </div>
+                                  )}
+                                  {colKey === "endereco" && (
+                                    <textarea
+                                      value={resolvedAddr}
+                                      onChange={(e) => rowItem.setEndereco(e.target.value)}
+                                      rows={1}
+                                      spellCheck={false}
+                                      className={cn("w-full bg-transparent border-none outline-none hover:bg-white focus:bg-white rounded px-1 py-0.5 text-[12px] uppercase resize-y font-bold leading-snug", !pastePlanilha.trim() && !rowItem.endereco ? "text-[#B91C1C]" : "text-[#1C1917]")}
+                                      placeholder={`Endereço da Isca ${rowItem.id}...`}
+                                    />
+                                  )}
+                                  {colKey === "data" && (
+                                    <input
+                                      type="text"
+                                      value={rowItem.data}
+                                      onChange={(e) => rowItem.setData(e.target.value)}
+                                      spellCheck={false}
+                                      className="w-full bg-transparent border-none outline-none hover:bg-white focus:bg-white rounded px-1 py-0.5 text-[12.5px] text-[#1C1917] font-bold tabular-nums"
+                                      placeholder="Data/Hora..."
+                                    />
+                                  )}
+                                  {colKey === "bateria" && (
+                                    isOffline ? null : (
+                                      <div className="flex items-center gap-1.5">
+                                        <input
+                                          type="text"
+                                          value={rowItem.bateria}
+                                          onChange={(e) => rowItem.setBateria(e.target.value)}
+                                          spellCheck={false}
+                                          className="w-12 bg-transparent border-none outline-none hover:bg-white focus:bg-white rounded px-1 py-0.5 text-[13px] text-[#16A34A] font-black tabular-nums"
+                                          placeholder="100%"
+                                        />
+                                        <div className="relative flex items-center shrink-0">
+                                          <Battery className="w-4 h-4 text-emerald-600 fill-emerald-600/20" />
+                                          <div className="absolute left-[2px] top-[5.5px] h-[5px] bg-emerald-500 rounded-[1px]" style={{ width: `${Math.min(100, parseInt(rowItem.bateria) || 100) * 0.09}px` }} />
+                                        </div>
+                                      </div>
+                                    )
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 {/* Column Configuration Modal */}
                 {isColumnConfigOpen && (
                   <div className="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
@@ -5118,8 +6108,8 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
 
                 {/* 6. INTERACTIVE ESQUEMA DE EMBARQUE (LADDERS) */}
                 {!ocultarNotas && (
-                  <div className="mt-6 border-t border-[#EDE2CE] pt-5">
-                    <span className="text-[13px] sm:text-[14px] font-black uppercase block mt-[20px] mb-[15px] text-[#0F172A] font-sans border-b border-[#EDE2CE] pb-2 tracking-wide">
+                  <div className={cn("mt-6 border-t pt-5", emailTemplate === "clean" ? "border-[#E6E2DA]" : "border-[#EDE2CE]")}>
+                    <span className={cn("text-[13px] sm:text-[14px] font-black uppercase block mt-[20px] mb-[15px] text-[#0F172A] font-sans border-b pb-2 tracking-wide", emailTemplate === "clean" ? "border-[#E6E2DA]" : "border-[#EDE2CE]")}>
                       ESQUEMA DE EMBARQUE DAS ISCAS:
                     </span>
                     <p className="text-[10px] text-[#77736B] font-extrabold uppercase tracking-wider mb-4">
@@ -5335,8 +6325,15 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
 
                 {/* 7. GERENCIAMENTO DE RISCO (OCULTO AUTOMATICAMENTE QUANDO PREFIXO FOR 30D10000) */}
                 {!isDescartavel && (
-                  <div className="mt-6 bg-[#F5F0E6] border border-[#EDE2CE] p-4 rounded-2xl text-left shadow-xs">
-                    <p className="text-[11px] font-black text-[#D92332] mb-2 uppercase tracking-wide">
+                  <div className={cn(
+                    "mt-6 border p-4 rounded-2xl text-left shadow-xs",
+                    emailTemplate === "clean"
+                      ? "bg-[#FAF9F7] border-[#E6E2DA]"
+                      : emailTemplate === "carmim"
+                        ? "bg-[#F7F3EB] border-[#C5A059]"
+                        : "bg-[#F5F0E6] border-[#EDE2CE]"
+                  )}>
+                    <p className={cn("text-[11px] font-black mb-2 uppercase tracking-wide", emailTemplate === "clean" ? "text-[#8E101A]" : "text-[#D92332]")}>
                       GERENCIAMENTO DE RISCO
                     </p>
                     <p className="text-[11px] text-[#292820] mb-1.5 font-medium leading-relaxed">
@@ -5433,23 +6430,21 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
               </label>
               <select
                 value={origem}
-                onChange={(e) => {
-                  const newOrigem = e.target.value;
-                  setOrigem(newOrigem);
-                  if (rota1) {
-                    if (rota1.includes(" x ")) {
-                      const parts = rota1.split(/\s*x\s*/i);
-                      const firstPart = parts[0];
-                      const prefixMatch = firstPart.match(/^(\s*·?\s*)/);
-                      const prefix = prefixMatch ? prefixMatch[1] : "";
-                      const restOfRoute = parts.slice(1).join(" x ");
-                      setRota1(`${prefix}${newOrigem} x ${restOfRoute}`);
-                    }
-                  }
-                }}
+                onChange={(e) => handleOrigemChange(e.target.value)}
                 className="w-full bg-[#FFFFFF] border border-[#EDE2CE] rounded-xl px-3.5 py-2.5 text-xs font-black uppercase text-[#292820] focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 hover:border-[#E6D2A3] outline-none transition-all shadow-xs cursor-pointer"
               >
-                {ORIGEM_OPCOES.map((opt) => (
+                {origem &&
+                  !allOrigens.some(
+                    (opt) => opt.toUpperCase() === origem.toUpperCase()
+                  ) && (
+                    <option
+                      value={origem}
+                      className="bg-[#FFFFFF] text-[#292820] uppercase text-xs font-bold"
+                    >
+                      {origem.toUpperCase()}
+                    </option>
+                  )}
+                {allOrigens.map((opt) => (
                   <option
                     key={opt}
                     value={opt}
@@ -5459,6 +6454,77 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   </option>
                 ))}
               </select>
+
+              {!isAddingOrigem ? (
+                <div className="flex items-center justify-between gap-2 mt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingOrigem(true);
+                      setOrigemAddError("");
+                    }}
+                    className="self-start text-[10px] font-black text-red-500 hover:text-red-400 flex items-center gap-1 transition-colors uppercase tracking-wider cursor-pointer"
+                  >
+                    <Plus size={12} /> Adicionar Unidade
+                  </button>
+                  {customOrigens.some(
+                    (u) => u.toUpperCase() === origem.toUpperCase()
+                  ) && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomOrigem(origem)}
+                      title="Remover esta unidade personalizada"
+                      className="text-[10px] font-bold text-[#77736B] hover:text-[#D92332] flex items-center gap-1 transition-colors uppercase tracking-wider cursor-pointer"
+                    >
+                      <Trash2 size={11} /> Remover
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5 p-2 bg-[#FFFCF6] rounded-xl border border-[#EDE2CE] mt-0.5 shadow-xs">
+                  <input
+                    type="text"
+                    placeholder="NOME DA UNIDADE (EX: EXTREMA/MG)"
+                    value={newOrigemName}
+                    onChange={(e) => {
+                      setNewOrigemName(e.target.value);
+                      if (origemAddError) setOrigemAddError("");
+                    }}
+                    className="w-full bg-[#FFFFFF] border border-[#EDE2CE] rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-[#292820] focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/20 outline-none transition-all"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomOrigem();
+                      }
+                    }}
+                  />
+                  {origemAddError && (
+                    <span className="text-[10px] font-bold text-[#D92332] px-0.5">
+                      {origemAddError}
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1.5 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingOrigem(false);
+                        setNewOrigemName("");
+                        setOrigemAddError("");
+                      }}
+                      className="px-2 py-0.5 text-[10px] font-extrabold text-[#77736B] hover:bg-[#EDE2CE]/50 rounded uppercase transition-colors cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddCustomOrigem}
+                      className="px-2.5 py-0.5 text-[10px] font-extrabold text-white bg-[#D92332] hover:bg-red-700 rounded uppercase shadow-2xs transition-colors cursor-pointer"
+                    >
+                      Salvar
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* SELECIONAR ROTA (MENU SUSPENSO) */}

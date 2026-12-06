@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-export type PageId = 'menu' | 'checklist' | 'averiguacao' | 'sm' | 'pre_alerta' | 'escala_c' | 'calendario' | 'rotas';
+export type PageId = 'menu' | 'checklist' | 'averiguacao' | 'sm' | 'pre_alerta' | 'escala_c' | 'rotas';
 
 interface HeaderProps {
   activeTab: PageId;
@@ -29,7 +29,6 @@ export const NAV_ITEMS = [
   { id: 'sm' as PageId, label: 'SM', icon: Share2 },
   { id: 'pre_alerta' as PageId, label: 'PRÉ-ALERTA', icon: BellRing },
   { id: 'escala_c' as PageId, label: 'ESCALA C', icon: Users },
-  { id: 'calendario' as PageId, label: 'CALENDÁRIO', icon: CalendarDays },
   { id: 'rotas' as PageId, label: 'ROTAS', icon: Route },
 ];
 

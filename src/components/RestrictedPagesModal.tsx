@@ -12,7 +12,6 @@ import {
   Sliders,
   Truck,
   FileSpreadsheet,
-  Calendar,
   Map,
   Mail
 } from 'lucide-react';
@@ -31,12 +30,10 @@ const PAGES: PageItem[] = [
   { id: 'checklist', label: 'CHECKLIST', subtitle: 'DIVERGÊNCIAS', icon: ClipboardCheck, shortcut: 'Ctrl + 2' },
   { id: 'averbacao', label: 'AVERBAÇÃO', subtitle: 'SEGUROS DE CARGA', icon: FileCheck2, shortcut: 'Ctrl + 3' },
   { id: 'sm_creator', label: 'SM', subtitle: 'MONITORAMENTO', icon: Radio, shortcut: 'Ctrl + 4' },
-  { id: 'lancamento', label: 'LANÇAMENTO', subtitle: 'PLANILHA & POSITRON', icon: FileSpreadsheet, shortcut: 'Ctrl + 5' },
-  { id: 'controle', label: 'PRÉ-ALERTA', subtitle: 'ISCAS & CONTROLE PGR', icon: Sliders, shortcut: 'Ctrl + 6' },
-  { id: 'disponibilidade', label: 'DISPONIBILIDADE', subtitle: 'VEÍCULOS PÁTIO', icon: Truck, shortcut: 'Ctrl + 7' },
-  { id: 'escala', label: 'ESCALA 3C', subtitle: 'PLANTÃO LOGÍSTICO', icon: FileSpreadsheet, shortcut: 'Ctrl + 8' },
-  { id: 'lista_emails', label: 'LISTA DE E-MAILS', subtitle: 'DESTINOS & PARA', icon: Mail, shortcut: 'Ctrl + 9' },
-  { id: 'presence', label: 'CALENDÁRIO', subtitle: 'FREQUÊNCIA & AGENDA', icon: Calendar, shortcut: 'Menu' },
+  { id: 'controle', label: 'PRÉ-ALERTA', subtitle: 'ISCAS & CONTROLE PGR', icon: Sliders, shortcut: 'Ctrl + 5' },
+  { id: 'disponibilidade', label: 'DISPONIBILIDADE', subtitle: 'VEÍCULOS PÁTIO', icon: Truck, shortcut: 'Ctrl + 6' },
+  { id: 'escala', label: 'ESCALA 3C', subtitle: 'PLANTÃO LOGÍSTICO', icon: FileSpreadsheet, shortcut: 'Ctrl + 7' },
+  { id: 'lista_emails', label: 'LISTA DE E-MAILS', subtitle: 'DESTINOS & PARA', icon: Mail, shortcut: 'Ctrl + 8' },
   { id: 'rotas', label: 'ROTAS', subtitle: 'P&R E DESTINOS', icon: Map, shortcut: 'Menu' },
 ];
 

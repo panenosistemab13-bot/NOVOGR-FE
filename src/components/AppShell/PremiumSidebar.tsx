@@ -6,7 +6,6 @@ import {
   Share2, 
   BarChart3, 
   Calendar, 
-  Users2, 
   MapPin, 
   ChevronRight,
   Package,
@@ -25,11 +24,9 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'checklist', label: 'Checklist', icon: ClipboardCheck },
   { id: 'averbacao', label: 'Averbação', icon: FileCheck2 },
   { id: 'sm_creator', label: 'SM', icon: Share2 },
-  { id: 'lancamento', label: 'Lançamento', icon: Package },
   { id: 'controle', label: 'Controle', icon: BarChart3 },
   { id: 'disponibilidade', label: 'Disponibilidade', icon: Truck },
   { id: 'escala', label: 'Escala', icon: Calendar },
-  { id: 'presence', label: 'Lista de Presença', icon: Users2 },
   { id: 'rotas', label: 'Rotas', icon: MapPin },
 ];
 
@@ -47,7 +44,6 @@ export default function PremiumSidebar({
   showRotasPage = true,
 }: PremiumSidebarProps) {
   const visibleItems = SIDEBAR_ITEMS.filter(item => {
-    if (item.id === 'presence' && !showPresenceList) return false;
     if (item.id === 'rotas' && !showRotasPage) return false;
     return true;
   });

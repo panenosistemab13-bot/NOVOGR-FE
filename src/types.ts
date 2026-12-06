@@ -1,6 +1,5 @@
 export type Tab = 
   | 'menu' 
-  | 'presence' 
   | 'risk' 
   | 'averbacao' 
   | 'sm_creator' 

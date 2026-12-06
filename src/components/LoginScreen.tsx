@@ -6,8 +6,22 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { auth, rtdb } from '../firebase';
-import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { ref, onValue, get } from 'firebase/database';
+import {
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  setPersistence,
+  browserLocalPersistence
+} from 'firebase/auth';
+import { ref, onValue } from 'firebase/database';
+import {
+  LOGIN_IN_PROGRESS_KEY,
+  normalizeUsersList,
+  fetchRegisteredUsersList,
+  resolveAuthorizedUser,
+  saveStoredAuthSession,
+  clearStoredAuthSession
+} from '../utils/authSession';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: {
@@ -39,14 +53,6 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     ];
   });
 
-  const normalizeUsersList = (val: any): any[] => {
-    if (Array.isArray(val)) return val.filter((u) => u && typeof u === 'object');
-    if (val && typeof val === 'object') {
-      return Object.values(val).filter((u) => u && typeof u === 'object');
-    }
-    return [];
-  };
-
   React.useEffect(() => {
     const usersRef = ref(rtdb, 'app_users');
     const unsub = onValue(usersRef, (snapshot) => {
@@ -64,86 +70,41 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setError('');
 
     try {
+      localStorage.setItem(LOGIN_IN_PROGRESS_KEY, 'true');
+    } catch {}
+
+    try {
+      await setPersistence(auth, browserLocalPersistence).catch(() => {});
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const googleUser = result.user;
       const googleEmail = (googleUser.email || '').trim().toLowerCase();
-      const googleName = googleUser.displayName || googleEmail.split('@')[0] || 'Usuário';
 
       if (!googleEmail) {
         await signOut(auth);
+        clearStoredAuthSession();
         setError('Não foi possível obter o e-mail da sua conta Google.');
         setLoading(false);
         return;
       }
 
-      let currentList: any[] = [];
-      try {
-        const liveSnap = await get(ref(rtdb, 'app_users'));
-        const liveNormalized = normalizeUsersList(liveSnap.val());
-        if (liveNormalized.length > 0) {
-          currentList = liveNormalized;
-          setRegisteredUsers(liveNormalized);
-          localStorage.setItem('app_users', JSON.stringify(liveNormalized));
-        }
-      } catch {
-        // Fallback para lista em memória / localStorage
+      const currentList = await fetchRegisteredUsersList(registeredUsers);
+      if (currentList.length > 0) {
+        setRegisteredUsers(currentList);
       }
 
-      if (currentList.length === 0) {
-        currentList = registeredUsers.length > 0
-          ? registeredUsers
-          : normalizeUsersList(JSON.parse(localStorage.getItem('app_users') || '[]'));
-      }
-
-      const matchedUser = currentList.find((u: any) => {
-        const uEmail = String(u.email || '').trim().toLowerCase();
-        return uEmail === googleEmail;
-      });
-
-      const isRootAdmin = googleEmail === 'panenosistemab13@gmail.com' || googleEmail === 'jefferson@3coracoes.com.br';
+      const userData = resolveAuthorizedUser(googleEmail, googleUser.displayName, currentList);
 
       // REQUISITO DE SEGURANÇA: Bloquear rigorosamente usuários não cadastrados
-      if (!matchedUser && !isRootAdmin) {
+      if (!userData) {
         await signOut(auth);
+        clearStoredAuthSession();
         setError(`Acesso negado: O e-mail "${googleEmail}" não está cadastrado na aba Cadastro do sistema. Usuários não cadastrados não possuem autorização para acessar o aplicativo.`);
         setLoading(false);
         return;
       }
 
-      const roleStr = matchedUser?.role || (isRootAdmin ? 'Administrador' : 'Agente de Risco');
-      const isUserAdmin = roleStr === 'Administrador' || isRootAdmin;
-
-      const defaultAgentFallback = [
-        'checklist',
-        'averbacao',
-        'sm_creator',
-        'lancamento',
-        'controle',
-        'disponibilidade',
-        'escala',
-        'lista_emails',
-        'historico'
-      ];
-
-      const resolvedAllowedPages = isUserAdmin
-        ? []
-        : Array.isArray(matchedUser?.allowedPages)
-          ? matchedUser.allowedPages.filter((p: any) => typeof p === 'string' && p.trim().length > 0)
-          : matchedUser?.hasCustomPermissions
-            ? []
-            : defaultAgentFallback;
-
-      const userData = {
-        email: googleEmail,
-        name: matchedUser?.name || googleName,
-        role: isUserAdmin ? 'admin' : 'agente_de_risco',
-        roleLabel: isUserAdmin ? 'Administrador' : 'Agente de Risco',
-        allowedPages: resolvedAllowedPages
-      };
-
-      localStorage.setItem('logged_user', JSON.stringify(userData));
-      localStorage.setItem('user_email', userData.email);
+      saveStoredAuthSession(userData, true);
       onLoginSuccess(userData);
     } catch (e: any) {
       if (e.code === 'auth/popup-closed-by-user') {
@@ -152,6 +113,10 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError('Erro ao autenticar com a Conta Google. Tente novamente.');
       }
       setLoading(false);
+    } finally {
+      try {
+        localStorage.removeItem(LOGIN_IN_PROGRESS_KEY);
+      } catch {}
     }
   };
 

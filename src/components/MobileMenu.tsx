@@ -223,8 +223,7 @@ export default function MobileMenu({
           <div className="grid grid-cols-2 gap-2.5">
             <motion.div 
               whileTap={{ scale: 0.96 }}
-              onClick={() => onSelect('presence')}
-              className="bg-[#120703]/90 rounded-2xl p-3 border border-white/10 flex items-center gap-3 cursor-pointer"
+              className="bg-[#120703]/90 rounded-2xl p-3 border border-white/10 flex items-center gap-3"
             >
               <div className="w-9 h-9 rounded-xl bg-[#d4a373]/20 flex items-center justify-center text-[#e6c29b] shrink-0">
                 <CalendarIcon size={18} />

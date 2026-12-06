@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Users, 
   UserPlus, 
@@ -37,7 +37,6 @@ export const DEFAULT_AGENT_PAGES = [
   'checklist', 
   'averbacao', 
   'sm_creator', 
-  'lancamento', 
   'controle', 
   'disponibilidade', 
   'escala',
@@ -49,16 +48,13 @@ export const ALL_ADMIN_PAGES = [
   'checklist', 
   'averbacao', 
   'sm_creator', 
-  'lancamento', 
   'controle', 
   'disponibilidade', 
   'escala',
   'ordem_servico',
   'cobrancas',
   'lista_emails',
-  'presence', 
   'rotas',
-  'calendario',
   'historico',
   'settings',
   'cadastro'
@@ -90,23 +86,30 @@ const DEFAULT_USERS: UserAccount[] = [
   }
 ];
 
+const FIXED_ADMIN_EMAILS = [
+  'panenosistemab13@gmail.com',
+  'jefferson@3coracoes.com.br'
+];
+
 export const sanitizeUsers = (userList: any): UserAccount[] => {
   const rawArray = Array.isArray(userList)
     ? userList
     : (userList && typeof userList === 'object' ? Object.values(userList) : null);
   if (!rawArray) return DEFAULT_USERS;
 
+  const usedIds = new Set<number>();
   const cleaned: UserAccount[] = rawArray
-    .filter((u: any) => u && typeof u === 'object' && String(u.name || '').trim().toLowerCase() !== 'jeff')
-    .map((u: any) => {
+    .filter((u: any) => u && typeof u === 'object')
+    .map((u: any, index: number) => {
       const role: 'Administrador' | 'Agente de Risco' = 
         u.role === 'Administrador' ? 'Administrador' : 'Agente de Risco';
       
+      const removedPageIds = new Set(['lancamento', 'presence', 'calendario', 'agente_de_risco']);
       let allowedPages: string[] = [];
       let hasCustomPermissions = Boolean(u.hasCustomPermissions);
       if (role === 'Agente de Risco') {
         if (Array.isArray(u.allowedPages)) {
-          allowedPages = u.allowedPages.filter((p: any) => typeof p === 'string' && p.trim().length > 0);
+          allowedPages = u.allowedPages.filter((p: any) => typeof p === 'string' && p.trim().length > 0 && !removedPageIds.has(p));
           hasCustomPermissions = true;
         } else if (u.hasCustomPermissions) {
           allowedPages = [];
@@ -116,17 +119,24 @@ export const sanitizeUsers = (userList: any): UserAccount[] => {
         }
       } else {
         allowedPages = Array.isArray(u.allowedPages) && u.allowedPages.length > 0
-          ? u.allowedPages
+          ? u.allowedPages.filter((p: any) => typeof p === 'string' && !removedPageIds.has(p))
           : [...ALL_ADMIN_PAGES];
       }
 
+      let id = Number(u.id);
+      if (!Number.isFinite(id) || id <= 0 || usedIds.has(id)) {
+        id = Date.now() + index + 1;
+        while (usedIds.has(id)) id += 1;
+      }
+      usedIds.add(id);
+
       return {
-        id: Number(u.id) || Date.now(),
+        id,
         name: String(u.name ?? ''),
         role,
         allowedPages,
         ...(role === 'Agente de Risco' && hasCustomPermissions ? { hasCustomPermissions: true } : {}),
-        email: String(u.email ?? '') || `${String(u.name || 'usuario').toLowerCase().replace(/\s+/g, '')}@3coracoes.com.br`
+        email: String(u.email ?? '')
       };
     });
   
@@ -134,24 +144,38 @@ export const sanitizeUsers = (userList: any): UserAccount[] => {
     u => String(u.email || '').trim().toLowerCase() === FIXED_ADMIN_USER.email.toLowerCase()
   );
   if (rootIdx === -1) {
-    cleaned.unshift({ ...FIXED_ADMIN_USER });
+    let rootId = 1;
+    while (usedIds.has(rootId)) rootId += 1;
+    usedIds.add(rootId);
+    cleaned.unshift({ ...FIXED_ADMIN_USER, id: rootId });
+  } else {
+    cleaned[rootIdx] = {
+      ...cleaned[rootIdx],
+      role: 'Administrador',
+      allowedPages: [...ALL_ADMIN_PAGES]
+    };
   }
 
-  const idx = cleaned.findIndex(u => String(u.name).trim().toLowerCase() === 'jefferson');
-  if (idx === -1) {
+  const jeffIdx = cleaned.findIndex(
+    u => String(u.email || '').trim().toLowerCase() === 'jefferson@3coracoes.com.br'
+  );
+  if (jeffIdx === -1) {
+    let jeffId = 2;
+    while (usedIds.has(jeffId)) jeffId += 1;
+    usedIds.add(jeffId);
     cleaned.push({
-      id: 2,
+      id: jeffId,
       name: 'jefferson',
       role: 'Administrador',
       email: 'jefferson@3coracoes.com.br',
       allowedPages: [...ALL_ADMIN_PAGES]
     });
   } else {
-    cleaned[idx] = {
-      ...cleaned[idx],
-      name: 'jefferson',
+    cleaned[jeffIdx] = {
+      ...cleaned[jeffIdx],
+      name: cleaned[jeffIdx].name || 'jefferson',
       role: 'Administrador',
-      email: cleaned[idx].email || 'jefferson@3coracoes.com.br',
+      email: 'jefferson@3coracoes.com.br',
       allowedPages: [...ALL_ADMIN_PAGES]
     };
   }
@@ -163,11 +187,11 @@ export const cleanUsersForFirebase = (userList: any[]): UserAccount[] => {
   const sanitized = sanitizeUsers(userList);
   return sanitized.map(u => ({
     id: Number(u.id) || Date.now(),
-    name: String(u.name || '').trim(),
+    name: String(u.name ?? '').trim(),
     role: u.role === 'Administrador' ? 'Administrador' : 'Agente de Risco',
     allowedPages: Array.isArray(u.allowedPages) ? u.allowedPages : [],
     ...(u.role !== 'Administrador' && u.hasCustomPermissions ? { hasCustomPermissions: true } : {}),
-    email: String(u.email || '').trim()
+    email: String(u.email ?? '').trim()
   }));
 };
 
@@ -247,9 +271,16 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
     return base;
   }, []);
 
+  const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastLocalEditAtRef = useRef<number>(0);
+
   useEffect(() => {
     const usersRef = ref(rtdb, 'app_users');
     const unsubscribe = onValue(usersRef, (snapshot) => {
+      // Evita sobrescrever edição ativa em digitação
+      if (Date.now() - lastLocalEditAtRef.current < 900) {
+        return;
+      }
       const data = snapshot.val();
       const rawList = Array.isArray(data)
         ? data
@@ -264,31 +295,40 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+    };
   }, []);
 
+  const syncLoggedUserCache = (cleaned: UserAccount[]) => {
+    if (!currentUser) return;
+    const myEmail = (currentUser.email || '').trim().toLowerCase();
+    const myName = (currentUser.name || '').trim().toLowerCase();
+    const selfUpdated =
+      cleaned.find(u => myEmail && u.email.trim().toLowerCase() === myEmail) ||
+      cleaned.find(u => myName && u.name.trim().toLowerCase() === myName);
+    if (selfUpdated) {
+      const updatedLogged = {
+        email: selfUpdated.email,
+        name: selfUpdated.name,
+        role: selfUpdated.role === 'Administrador' ? 'admin' : 'agente_de_risco',
+        roleLabel: selfUpdated.role,
+        allowedPages: selfUpdated.allowedPages
+      };
+      localStorage.setItem('logged_user', JSON.stringify(updatedLogged));
+    }
+  };
+
   const saveToStorageAndFirebase = async (newUsers: UserAccount[]): Promise<boolean> => {
+    if (syncTimeoutRef.current) {
+      clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = null;
+    }
     const cleaned = sanitizeUsers(newUsers);
     setUsers(cleaned);
     localStorage.setItem('app_users', JSON.stringify(cleaned));
-
-    if (currentUser) {
-      const myEmail = (currentUser.email || '').trim().toLowerCase();
-      const myName = (currentUser.name || '').trim().toLowerCase();
-      const selfUpdated =
-        cleaned.find(u => myEmail && u.email.trim().toLowerCase() === myEmail) ||
-        cleaned.find(u => myName && u.name.trim().toLowerCase() === myName);
-      if (selfUpdated) {
-        const updatedLogged = {
-          email: selfUpdated.email,
-          name: selfUpdated.name,
-          role: selfUpdated.role === 'Administrador' ? 'admin' : 'agente_de_risco',
-          roleLabel: selfUpdated.role,
-          allowedPages: selfUpdated.allowedPages
-        };
-        localStorage.setItem('logged_user', JSON.stringify(updatedLogged));
-      }
-    }
+    syncLoggedUserCache(cleaned);
 
     try {
       const payload = cleanUsersForFirebase(cleaned);
@@ -303,6 +343,7 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
   const handleSaveChanges = async () => {
     if (isSaving) return;
     setIsSaving(true);
+    lastLocalEditAtRef.current = 0;
 
     const normalizedUsers = users.map((u) => ({
       ...u,
@@ -330,10 +371,13 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId) || users[0];
-  const isSelectedUserFixedAdmin = selectedUser?.name?.toLowerCase() === 'jefferson';
+  const isSelectedUserFixedAdmin = FIXED_ADMIN_EMAILS.includes(
+    (selectedUser?.email || '').trim().toLowerCase()
+  );
 
   const updateUserField = (field: keyof UserAccount, value: any) => {
     if (!selectedUser) return;
+    lastLocalEditAtRef.current = Date.now();
     
     let newAllowedPages = selectedUser.allowedPages;
     if (field === 'role') {
@@ -345,7 +389,7 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
     }
 
     const updated = users.map(u => {
-      if (u.id === selectedUserId) {
+      if (u.id === selectedUser.id) {
         return { 
           ...u, 
           [field]: value,
@@ -355,7 +399,22 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
       return u;
     });
 
-    saveToStorageAndFirebase(updated);
+    if (field === 'name' || field === 'email') {
+      setUsers(updated);
+      localStorage.setItem('app_users', JSON.stringify(updated));
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = setTimeout(() => {
+        const cleaned = sanitizeUsers(updated);
+        localStorage.setItem('app_users', JSON.stringify(cleaned));
+        syncLoggedUserCache(cleaned);
+        set(ref(rtdb, 'app_users'), cleanUsersForFirebase(cleaned)).catch((e) =>
+          console.error('Erro ao sincronizar com Firebase:', e)
+        );
+      }, 450);
+    } else {
+      saveToStorageAndFirebase(updated);
+    }
+
     if (field === 'role') {
       logAuditAction({
         action: 'EDIT',
@@ -367,7 +426,7 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
       logDebouncedEdit(`cadastro_user_${selectedUser.id}_${String(field)}`, {
         action: 'EDIT',
         module: 'Cadastro',
-        target: `Usuário ${selectedUser.name}`,
+        target: `Usuário ${selectedUser.name || value}`,
         details: `Editou campo "${String(field)}" para "${String(value)}"`
       });
     }
@@ -460,8 +519,11 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
 
   const handleDeleteUser = (id: number) => {
     const targetUser = users.find(u => u.id === id);
-    if (targetUser && targetUser.name.toLowerCase() === 'jefferson') {
-      setFeedbackMsg({ text: 'O usuário jefferson é o administrativo fixo do sistema e não pode ser excluído.', type: 'error' });
+    if (
+      targetUser &&
+      FIXED_ADMIN_EMAILS.includes((targetUser.email || '').trim().toLowerCase())
+    ) {
+      setFeedbackMsg({ text: 'Esta conta administrativa fixa do sistema não pode ser excluída.', type: 'error' });
       setTimeout(() => setFeedbackMsg(null), 3000);
       return;
     }
@@ -714,13 +776,13 @@ export default function CadastroView({ onBack, currentUser, embedded = false }: 
                     </div>
                     <input
                       type="text"
-                      disabled={!isAdmin || isSelectedUserFixedAdmin}
+                      disabled={!isAdmin}
                       value={selectedUser.name}
                       onChange={(e) => updateUserField('name', e.target.value)}
                       placeholder="Ex: Vinicius"
                       className={cn(
                         'w-full border rounded-full pl-11 pr-4 py-2.5 text-xs font-bold focus:outline-none transition-all',
-                        !isAdmin || isSelectedUserFixedAdmin
+                        !isAdmin
                           ? 'bg-stone-50 border-stone-200 text-stone-500 cursor-not-allowed'
                           : 'bg-white border-[#DFC078] text-[#17191E] focus:border-[#9E0E17] focus:ring-2 focus:ring-[#9E0E17]/15 shadow-inner'
                       )}

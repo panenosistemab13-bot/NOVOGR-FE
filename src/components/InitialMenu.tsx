@@ -31,9 +31,7 @@ import SMCreator from './SMCreator';
 import Controle from './Controle';
 import Escala from './Escala';
 import Disponibilidade from './Disponibilidade';
-import PresenceList from './PresenceList';
 import Rotas from './Rotas';
-import Lancamento from './Lancamento';
 import MainDashboard from './Dashboard/MainDashboard';
 
 // High-fidelity image assets
@@ -161,12 +159,8 @@ export default function InitialMenu({
         return <Disponibilidade onBack={() => handleItemClick('menu')} />;
       case 'escala':
         return <Escala onBack={() => handleItemClick('menu')} />;
-      case 'presence':
-        return <PresenceList onBack={() => handleItemClick('menu')} />;
       case 'rotas':
         return <Rotas onBack={() => handleItemClick('menu')} />;
-      case 'lancamento':
-        return <Lancamento onBack={() => handleItemClick('menu')} />;
       default:
         return null;
     }

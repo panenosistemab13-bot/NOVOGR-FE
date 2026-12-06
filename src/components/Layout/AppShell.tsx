@@ -7,7 +7,6 @@ import {
   Settings2,
   BarChart3,
   CalendarDays,
-  Users,
   MapPinned,
   Search,
   Bell,
@@ -51,11 +50,6 @@ const navigation = [
     id: 'escala',
     label: 'Escala',
     icon: CalendarDays,
-  },
-  {
-    id: 'lista-presenca',
-    label: 'Lista de Presença',
-    icon: Users,
   },
   {
     id: 'rotas',

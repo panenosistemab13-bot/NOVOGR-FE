@@ -3,17 +3,20 @@ import {
   Home, 
   Settings, 
   ChevronRight, 
-  ChevronLeft,
   Route,
   X,
   RotateCcw,
   CalendarDays,
-  Bell,
   ListFilter,
   Truck
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { PageDefinition, getAllAvailablePages, loadPageVisibility, ICON_MAP } from '../../data/pagesConfig';
+import {
+  PageDefinition,
+  getAllAvailablePages,
+  loadPageVisibility,
+  ICON_MAP
+} from '../../data/pagesConfig';
 
 interface NavigationDrawerProps {
   activeTab: string;
@@ -60,13 +63,17 @@ export default function NavigationDrawer({
     const items: Array<{ id: string; label: string; subtitle: string; icon: React.ElementType }> = [
       { id: 'menu', label: 'Início', subtitle: 'Painel Central', icon: Home }
     ];
+
     pages.forEach(p => {
-      if (p.id === 'cadastro' || p.id === 'settings' || p.id === 'historico') {
+      if (p.id === 'cadastro' || p.id === 'settings' || p.id === 'historico' || p.id === 'agente_de_risco' || p.id === 'operacao') {
+        return;
+      }
+
+      if (p.id === 'ordem_servico' && vis[p.id] === false) {
         return;
       }
 
       if (userAllowed !== null) {
-        // Para Agente de Risco, todas as páginas explicitamente autorizadas no Cadastro devem aparecer
         if (!userAllowed.includes(p.id)) {
           return;
         }
@@ -298,8 +305,8 @@ export default function NavigationDrawer({
 
         {/* SECTION DIVIDER: NAVEGAÇÃO PRINCIPAL */}
         <div className="px-4 pt-1.5 pb-1.5 flex items-center gap-2 shrink-0 relative z-10">
-          <span className="w-1.5 h-3 rounded-full bg-gradient-to-b from-[#E5B84B] to-[#B8821E] shrink-0" />
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#666666] shrink-0">
+          <span className="w-1.5 h-3 rounded-full shrink-0 bg-gradient-to-b from-[#E5B84B] to-[#B8821E]" />
+          <span className="text-[10px] font-extrabold uppercase tracking-wider shrink-0 text-[#666666]">
             NAVEGAÇÃO PRINCIPAL
           </span>
           <div className="flex-1 h-[1px] bg-gradient-to-r from-[#DFC17B] to-[#E8D5A7]/40 ml-1" />

@@ -109,6 +109,9 @@ export default function ConfiguracoesPaginasView({
       const data = snapshot.val();
       if (data && data.visibility) {
         const merged = { ...loadPageVisibility(), ...data.visibility };
+        if (!data.migrations?.hide_ordem_servico_v1) {
+          merged.ordem_servico = false;
+        }
         setVisibility(merged);
         savePageVisibility(merged);
       }

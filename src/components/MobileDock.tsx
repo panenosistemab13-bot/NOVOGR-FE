@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   LayoutGrid, 
-  Users2, 
   Container, 
   ArrowLeft, 
   Sliders, 
@@ -44,12 +43,6 @@ export function MobileBottomDock({
       label: 'Início', 
       icon: LayoutGrid, 
       badge: null 
-    },
-    { 
-      id: 'presence', 
-      label: 'Presença', 
-      icon: Users2, 
-      badge: appointmentsCount > 0 ? appointmentsCount : null 
     },
     { 
       id: 'patio', 
@@ -243,7 +236,6 @@ export function MobileTopBar({ activeTab, onBack, onSelectTab, availablePages = 
   const getTitle = () => {
     if (currentPage) return currentPage.label;
     switch (activeTab) {
-      case 'presence': return 'Lista de Presença';
       case 'patio': return 'Gestão de Pátio';
       case 'checklist': return 'Checklist Frota';
       case 'averbacao': return 'Averbação de Cargas';
@@ -258,7 +250,6 @@ export function MobileTopBar({ activeTab, onBack, onSelectTab, availablePages = 
   const getSubtitle = () => {
     if (currentPage) return currentPage.category || 'App Mobile';
     switch (activeTab) {
-      case 'presence': return 'Escala 12x36 & Efetivo';
       case 'patio': return 'Logística & Docas';
       case 'checklist': return 'Vistorias & Periféricos';
       case 'averbacao': return 'Apólices & Códigos';

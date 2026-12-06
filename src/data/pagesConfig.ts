@@ -19,7 +19,8 @@ import {
   LayoutGrid,
   Trophy,
   Mail,
-  History
+  History,
+  Layers
 } from 'lucide-react';
 
 import { rtdb } from '../firebase';
@@ -58,7 +59,8 @@ export const ICON_MAP: Record<string, React.ElementType> = {
   LayoutGrid,
   Trophy,
   Mail,
-  History
+  History,
+  Layers
 };
 
 export const DEFAULT_PAGES: PageDefinition[] = [
@@ -95,17 +97,7 @@ export const DEFAULT_PAGES: PageDefinition[] = [
     isRestrictedByDefault: false,
     badge: 'Monitoramento'
   },
-  { 
-    id: 'lancamento', 
-    label: 'Lançamento', 
-    buttonLabel: 'Lançamento', 
-    category: 'Logística',
-    iconName: 'FileSpreadsheet',
-    description: 'Identificação automática de iscas (R100 / 30D100) e geração de texto para planilha.',
-    isDefaultVisible: true,
-    isRestrictedByDefault: false,
-    badge: 'Lançamento'
-  },
+
   { 
     id: 'controle', 
     label: 'Pré alerta', 
@@ -146,8 +138,8 @@ export const DEFAULT_PAGES: PageDefinition[] = [
     category: 'Gestão Técnica',
     iconName: 'ClipboardCheck',
     description: 'Acesso rápido às credenciais Sascar, CNPJ, CEP e endereço padrão para abertura de Ordem de Serviço.',
-    isDefaultVisible: true,
-    isRestrictedByDefault: false,
+    isDefaultVisible: false,
+    isRestrictedByDefault: true,
     badge: 'Sascar'
   },
   { 
@@ -171,17 +163,6 @@ export const DEFAULT_PAGES: PageDefinition[] = [
     isDefaultVisible: true,
     isRestrictedByDefault: false,
     badge: 'E-mails'
-  },
-  { 
-    id: 'presence', 
-    label: 'calendário', 
-    buttonLabel: 'Efetivo', 
-    category: 'Efetivo & Escala',
-    iconName: 'Users2',
-    description: 'Controle diário de escala, presença de equipe e agenda de compromissos.',
-    isDefaultVisible: false,
-    isRestrictedByDefault: true,
-    badge: 'Efetivo'
   },
   { 
     id: 'rotas', 
@@ -260,13 +241,14 @@ export function saveStoredCustomPages(pages: PageDefinition[]) {
 }
 
 export function getAllAvailablePages(): PageDefinition[] {
-  const custom = getStoredCustomPages();
+  const removedIds = new Set(['presence', 'calendario', 'lancamento', 'agente_de_risco', 'operacao']);
+  const custom = getStoredCustomPages().filter(p => !removedIds.has(p.id));
   const baseMap = new Map<string, PageDefinition>();
   
   DEFAULT_PAGES.forEach(p => baseMap.set(p.id, p));
   custom.forEach(p => baseMap.set(p.id, p));
   
-  const allPages = Array.from(baseMap.values());
+  const allPages = Array.from(baseMap.values()).filter(p => !removedIds.has(p.id));
   const savedOrder = getStoredPageOrder();
 
   if (!savedOrder || savedOrder.length === 0) {
@@ -303,11 +285,10 @@ export function loadPageVisibility(): Record<string, boolean> {
         Object.keys(parsed).forEach(k => {
           visibility[k] = Boolean(parsed[k]);
         });
-        if (parsed.lancamento === undefined) {
-          visibility.lancamento = true;
-        }
-        if (parsed.ordem_servico === undefined) {
-          visibility.ordem_servico = true;
+        if (localStorage.getItem('pgr_hide_ordem_servico_v1') !== 'true') {
+          visibility.ordem_servico = false;
+          localStorage.setItem('pgr_hide_ordem_servico_v1', 'true');
+          localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(visibility));
         }
         if (parsed.cobrancas === undefined) {
           visibility.cobrancas = true;
@@ -315,10 +296,15 @@ export function loadPageVisibility(): Record<string, boolean> {
         if (parsed.lista_emails === undefined) {
           visibility.lista_emails = true;
         }
+        delete visibility['operacao'];
+        delete visibility['agente_de_risco'];
         delete visibility['historico'];
         delete visibility['blitz'];
         delete visibility['parceiros'];
         delete visibility['iscas'];
+        delete visibility['lancamento'];
+        delete visibility['calendario'];
+        delete visibility['presence'];
         return visibility;
       }
     }
@@ -328,9 +314,6 @@ export function loadPageVisibility(): Record<string, boolean> {
 
   // Fallback to legacy keys
   try {
-    const showPresence = localStorage.getItem('show_presence_list');
-    if (showPresence !== null) visibility.presence = showPresence === 'true';
-
     const showRotas = localStorage.getItem('show_rotas_page');
     if (showRotas !== null) visibility.rotas = showRotas === 'true';
   } catch (e) {
@@ -342,13 +325,20 @@ export function loadPageVisibility(): Record<string, boolean> {
   delete visibility['blitz'];
   delete visibility['parceiros'];
   delete visibility['iscas'];
+  delete visibility['lancamento'];
+  delete visibility['calendario'];
+  delete visibility['presence'];
 
-  if (visibility['lancamento'] === undefined) {
-    visibility['lancamento'] = true;
+  try {
+    if (localStorage.getItem('pgr_hide_ordem_servico_v1') !== 'true') {
+      visibility['ordem_servico'] = false;
+      localStorage.setItem('pgr_hide_ordem_servico_v1', 'true');
+    }
+  } catch {
+    visibility['ordem_servico'] = false;
   }
-  if (visibility['ordem_servico'] === undefined) {
-    visibility['ordem_servico'] = true;
-  }
+  delete visibility['operacao'];
+  delete visibility['agente_de_risco'];
   if (visibility['cobrancas'] === undefined) {
     visibility['cobrancas'] = true;
   }
@@ -364,9 +354,6 @@ export function savePageVisibility(visibility: Record<string, boolean>) {
     localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(visibility));
     
     // Also keep legacy keys in sync
-    if (visibility.presence !== undefined) {
-      localStorage.setItem('show_presence_list', String(visibility.presence));
-    }
     if (visibility.rotas !== undefined) {
       localStorage.setItem('show_rotas_page', String(visibility.rotas));
     }

@@ -9,7 +9,6 @@ import {
   X, 
   ArrowLeft, 
   ShieldCheck, 
-  Users, 
   FileCheck2, 
   CalendarDays, 
   Radio, 
@@ -27,7 +26,6 @@ import { PageDefinition } from '../../data/pagesConfig';
 import MobileMenu from '../MobileMenu';
 import MobileEscala from './MobileEscala';
 import MobileChecklist from './MobileChecklist';
-import MobilePresence from './MobilePresence';
 import MobileAverbacao from './MobileAverbacao';
 import MobileSMCreator from './MobileSMCreator';
 import MobileControle from './MobileControle';
@@ -58,7 +56,6 @@ export default function MobileApp({
     switch (tab) {
       case 'escala': return 'Escala & Terceiros';
       case 'checklist': return 'Checklist da Frota';
-      case 'presence': return 'Presença & 12x36';
       case 'averbacao': return 'Averbação de Carga';
       case 'sm_creator': return 'Criador de S.M.';
       case 'controle': return 'Controle de Iscas';
@@ -75,7 +72,6 @@ export default function MobileApp({
   ];
 
   const drawerModules = [
-    { id: 'presence' as Tab, label: 'Presença & Escala 12x36', icon: Users, desc: 'Plantão, folgas e agenda corporativa' },
     { id: 'averbacao' as Tab, label: 'Averbação de Carga', icon: FileCheck2, desc: 'Apólices de seguro Porto Seguro e protocolos' },
     { id: 'sm_creator' as Tab, label: 'Criador de S.M.', icon: CalendarDays, desc: 'Solicitação de monitoramento para PGR' },
     { id: 'controle' as Tab, label: 'Controle de Iscas', icon: Radio, desc: 'Baterias e posições de telemetria' },
@@ -146,12 +142,6 @@ export default function MobileApp({
               <span>{urgentAppointment.title} ({urgentAppointment.time})</span>
             </div>
           </div>
-          <button
-            onClick={() => navigateTo('presence')}
-            className="text-[10px] font-bold uppercase underline text-amber-300"
-          >
-            Ver
-          </button>
         </div>
       )}
 
@@ -169,7 +159,6 @@ export default function MobileApp({
 
         {activeTab === 'escala' && <MobileEscala onBack={() => navigateTo('menu')} />}
         {activeTab === 'checklist' && <MobileChecklist onBack={() => navigateTo('menu')} />}
-        {activeTab === 'presence' && <MobilePresence onBack={() => navigateTo('menu')} />}
         {activeTab === 'averbacao' && <MobileAverbacao onBack={() => navigateTo('menu')} />}
         {activeTab === 'sm_creator' && <MobileSMCreator onBack={() => navigateTo('menu')} />}
         {activeTab === 'controle' && <MobileControle onBack={() => navigateTo('menu')} />}

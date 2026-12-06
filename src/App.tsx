@@ -45,8 +45,17 @@ import {
 } from 'lucide-react';
 import { cn } from './lib/utils';
 import { auth, rtdb as db } from './firebase';
-import { signOut } from 'firebase/auth';
-import { ref, onValue } from 'firebase/database';
+import { signOut, onAuthStateChanged } from 'firebase/auth';
+import { ref, onValue, set } from 'firebase/database';
+import {
+  AuthenticatedAppUser,
+  LOGIN_IN_PROGRESS_KEY,
+  clearStoredAuthSession,
+  fetchRegisteredUsersList,
+  isAuthSessionExpired,
+  resolveAuthorizedUser,
+  saveStoredAuthSession
+} from './utils/authSession';
 
 interface Appointment {
   id: string;
@@ -56,12 +65,10 @@ interface Appointment {
   type: 'pessoal' | 'corporativo';
 }
 import InitialMenu from './components/InitialMenu';
-import PresenceList from './components/PresenceList';
 import Dashboard from './components/Dashboard';
 import Averbacao from './components/Averbacao';
 import SMCreator from './components/SMCreator';
 import Rotas from './components/Rotas';
-import Lancamento from './components/Lancamento';
 import Checklist from './components/Checklist';
 import Controle from './components/Controle';
 import Escala from './components/Escala';
@@ -69,7 +76,6 @@ import Disponibilidade from './components/Disponibilidade';
 import OrdemServico from './components/OrdemServico';
 import Cobrancas from './components/Cobrancas';
 import ListaEmails from './components/ListaEmails';
-import CalendarioView from './components/views/CalendarioView';
 import LoginScreen from './components/LoginScreen';
 import RestrictedPagesModal from './components/RestrictedPagesModal';
 import CadastroView from './components/CadastroView';
@@ -101,21 +107,18 @@ import factorySmBg from './assets/images/factory_wallpaper_sm_1791328663393.jpg'
 import factoryControleBg from './assets/images/factory_wallpaper_controle_1791328673670.jpg';
 import factoryEscalaBg from './assets/images/factory_wallpaper_escala_1791328684394.jpg';
 import factoryDisponibilidadeBg from './assets/images/factory_wallpaper_disponibilidade_1791328698210.jpg';
-import factoryPresenceBg from './assets/images/factory_wallpaper_presence_1791328708994.jpg';
 import factoryRotasBg from './assets/images/factory_wallpaper_rotas_1791328719413.jpg';
 import tresCoracoes8kBg from './assets/images/tres_coracoes_wallpaper_1791938048589.jpg';
 import Wallpaper360Viewer from './components/common/Wallpaper360Viewer';
 
-export type Tab = 'menu' | 'presence' | 'risk' | 'averbacao' | 'sm_creator' | 'rotas' | 'lancamento' | 'checklist' | 'controle' | 'escala' | 'disponibilidade' | 'ordem_servico' | 'cobrancas' | 'lista_emails' | 'historico' | 'calendario' | 'settings' | 'cadastro';
+export type Tab = 'menu' | 'risk' | 'averbacao' | 'sm_creator' | 'rotas' | 'checklist' | 'controle' | 'escala' | 'disponibilidade' | 'ordem_servico' | 'cobrancas' | 'lista_emails' | 'historico' | 'settings' | 'cadastro';
 
 const backgroundImages: Record<Tab, string> = {
   menu: tresCoracoes8kBg,
-  presence: tresCoracoes8kBg,
   risk: tresCoracoes8kBg,
   averbacao: tresCoracoes8kBg,
   sm_creator: tresCoracoes8kBg,
   rotas: tresCoracoes8kBg,
-  lancamento: tresCoracoes8kBg,
   checklist: tresCoracoes8kBg,
   controle: tresCoracoes8kBg,
   escala: tresCoracoes8kBg,
@@ -124,7 +127,6 @@ const backgroundImages: Record<Tab, string> = {
   cobrancas: tresCoracoes8kBg,
   lista_emails: tresCoracoes8kBg,
   historico: tresCoracoes8kBg,
-  calendario: tresCoracoes8kBg,
   settings: tresCoracoes8kBg,
   cadastro: tresCoracoes8kBg
 };
@@ -134,7 +136,6 @@ const allTabs = [
   { id: 'checklist', label: 'Checklist', icon: ClipboardCheck },
   { id: 'averbacao', label: 'Averbação', icon: FileCheck2 },
   { id: 'sm_creator', label: 'monitoramento', icon: CalendarDays },
-  { id: 'lancamento', label: 'Lançamento', icon: FileSpreadsheet },
   { id: 'controle', label: 'Controle', icon: Sliders },
   { id: 'cadastro', label: 'Cadastro', icon: Users2 },
   { id: 'settings', label: 'Configurações', icon: Sliders },
@@ -143,36 +144,86 @@ const allTabs = [
   { id: 'ordem_servico', label: 'Ordem de Serviço', icon: ClipboardCheck },
   { id: 'cobrancas', label: 'Cobranças', icon: Activity },
   { id: 'lista_emails', label: 'Lista de E-mails', icon: Mail },
-  { id: 'calendario', label: 'Calendário', icon: CalendarDays },
-  { id: 'presence', label: 'Lista de Presença', icon: Users2 },
   { id: 'rotas', label: 'Rotas', icon: Route },
 ];
 
 export default function App() {
   const principle = useCurrentPrinciple();
-  const [currentUser, setCurrentUser] = useState<{ 
-    email: string; 
-    name: string; 
-    role: string; 
-    roleLabel?: string; 
-    allowedPages?: string[]; 
-    mustChangePassword?: boolean;
-  } | null>(() => {
-    try {
-      localStorage.removeItem('logged_user');
-      localStorage.removeItem('user_email');
-      signOut(auth).catch(() => {});
-    } catch {}
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState<AuthenticatedAppUser | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const sessionStartedRecordedRef = useRef<boolean>(false);
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+  useEffect(() => {
     try {
-      localStorage.removeItem('logged_user');
-      localStorage.removeItem('user_email');
+      localStorage.removeItem(LOGIN_IN_PROGRESS_KEY);
     } catch {}
-    return false;
-  });
+
+    let isMounted = true;
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      try {
+        if (localStorage.getItem(LOGIN_IN_PROGRESS_KEY) === 'true') {
+          if (isMounted) setIsCheckingAuth(false);
+          return;
+        }
+      } catch {}
+
+      if (!firebaseUser || !firebaseUser.email) {
+        if (isMounted) {
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+          setIsCheckingAuth(false);
+        }
+        return;
+      }
+
+      if (isAuthSessionExpired()) {
+        await signOut(auth).catch(() => {});
+        clearStoredAuthSession();
+        if (isMounted) {
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+          setIsCheckingAuth(false);
+        }
+        return;
+      }
+
+      const registeredList = await fetchRegisteredUsersList();
+      const authorizedUser = resolveAuthorizedUser(
+        firebaseUser.email,
+        firebaseUser.displayName,
+        registeredList
+      );
+
+      if (!authorizedUser) {
+        await signOut(auth).catch(() => {});
+        clearStoredAuthSession();
+        if (isMounted) {
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+          setIsCheckingAuth(false);
+        }
+        return;
+      }
+
+      saveStoredAuthSession(authorizedUser, false);
+      if (isMounted) {
+        lastAccessHeartbeatRef.current = Date.now();
+        if (!sessionStartedRecordedRef.current) {
+          sessionStartedRecordedRef.current = true;
+          recordUserSessionStart(authorizedUser);
+        }
+        setCurrentUser(authorizedUser);
+        setIsAuthenticated(true);
+        setIsCheckingAuth(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, []);
 
   const [availablePages, setAvailablePages] = useState<PageDefinition[]>(() => getAllAvailablePages());
   const [pageVisibility, setPageVisibility] = useState<Record<string, boolean>>(() => loadPageVisibility());
@@ -202,7 +253,8 @@ export default function App() {
 
     const pages = availablePages
       .filter(p => {
-        if (p.id === 'cadastro' || p.id === 'settings' || p.id === 'historico') return false;
+        if (p.id === 'cadastro' || p.id === 'settings' || p.id === 'historico' || p.id === 'agente_de_risco' || p.id === 'operacao') return false;
+        if (p.id === 'ordem_servico' && pageVisibility[p.id] === false) return false;
         if (userAllowed !== null) {
           return userAllowed.includes(p.id);
         }
@@ -321,7 +373,10 @@ export default function App() {
     if (!isCurrentUserAdmin && (activeTab === 'settings' || activeTab === 'cadastro' || activeTab === 'historico')) {
       setActiveTab('menu');
     }
-  }, [isCurrentUserAdmin, activeTab]);
+    if (activeTab === 'ordem_servico' && pageVisibility['ordem_servico'] === false) {
+      setActiveTab('menu');
+    }
+  }, [isCurrentUserAdmin, activeTab, pageVisibility]);
   const [focusedCardIndex, setFocusedCardIndex] = useState<number>(0);
   const [averbacaoView, setAverbacaoView] = useState<'generator' | 'codes'>('generator');
   const [smCreatorView, setSmCreatorView] = useState<'generator' | 'codes'>('generator');
@@ -343,17 +398,17 @@ export default function App() {
       if (saved) {
         let parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          // Remover qualquer login "jeff" antigo
-          parsed = parsed.filter(u => String(u?.name || '').trim().toLowerCase() !== 'jeff');
-          const idx = parsed.findIndex(u => String(u?.name || '').trim().toLowerCase() === 'jefferson');
+          const idx = parsed.findIndex(
+            u => String(u?.email || '').trim().toLowerCase() === 'jefferson@3coracoes.com.br'
+          );
           if (idx === -1) {
             parsed.unshift(fixedAdmin);
           } else {
             parsed[idx] = {
               ...parsed[idx],
-              name: 'jefferson',
+              name: parsed[idx].name || 'jefferson',
               role: 'Administrador',
-              email: parsed[idx].email || 'jefferson@3coracoes.com.br',
+              email: 'jefferson@3coracoes.com.br',
               password: '#trescafe2029'
             };
           }
@@ -361,16 +416,6 @@ export default function App() {
         }
       } else {
         localStorage.setItem('app_users', JSON.stringify([fixedAdmin]));
-      }
-
-      // Se o usuário logado atualmente for "jeff", deslogar
-      const loggedRaw = localStorage.getItem('logged_user');
-      if (loggedRaw) {
-        const logged = JSON.parse(loggedRaw);
-        if (String(logged?.name || '').trim().toLowerCase() === 'jeff') {
-          localStorage.removeItem('logged_user');
-          localStorage.removeItem('user_email');
-        }
       }
     } catch (e) {
       console.error(e);
@@ -413,17 +458,17 @@ export default function App() {
           'checklist',
           'averbacao',
           'sm_creator',
-          'lancamento',
           'controle',
           'disponibilidade',
           'escala',
           'lista_emails',
           'historico'
         ];
+        const removedPageIds = new Set(['lancamento', 'presence', 'calendario', 'operacao']);
         const foundAllowed: string[] = isFoundAdmin
           ? []
           : Array.isArray(found.allowedPages)
-            ? found.allowedPages.filter((p: any) => typeof p === 'string' && p.trim().length > 0)
+            ? found.allowedPages.filter((p: any) => typeof p === 'string' && p.trim().length > 0 && !removedPageIds.has(p))
             : found.hasCustomPermissions
               ? []
               : defaultFallback;
@@ -484,8 +529,14 @@ export default function App() {
             ...loadPageVisibility(),
             ...visibility
           };
-          if (mergedVisibility.ordem_servico === undefined) {
-            mergedVisibility.ordem_servico = true;
+          const hasOrdemServicoHideMigration = Boolean(data.migrations?.hide_ordem_servico_v1);
+          if (!hasOrdemServicoHideMigration) {
+            mergedVisibility.ordem_servico = false;
+            try {
+              localStorage.setItem('pgr_hide_ordem_servico_v1', 'true');
+            } catch {}
+            set(ref(db, 'pages_config/visibility/ordem_servico'), false).catch(() => {});
+            set(ref(db, 'pages_config/migrations/hide_ordem_servico_v1'), true).catch(() => {});
           }
           if (mergedVisibility.cobrancas === undefined) {
             mergedVisibility.cobrancas = true;
@@ -493,7 +544,12 @@ export default function App() {
           if (mergedVisibility.lista_emails === undefined) {
             mergedVisibility.lista_emails = true;
           }
+          delete mergedVisibility.operacao;
+          delete mergedVisibility.agente_de_risco;
           delete mergedVisibility.historico;
+          delete mergedVisibility.lancamento;
+          delete mergedVisibility.calendario;
+          delete mergedVisibility.presence;
           savePageVisibility(mergedVisibility);
           setPageVisibility(mergedVisibility);
         }
@@ -505,6 +561,7 @@ export default function App() {
         const curCustom = getStoredCustomPages();
         const curOrder = getStoredPageOrder();
         saveFullPageConfigToFirebase(curVis, curCustom, curOrder);
+        set(ref(db, 'pages_config/migrations/hide_ordem_servico_v1'), true).catch(() => {});
       }
     });
 
@@ -644,8 +701,6 @@ export default function App() {
     switch (activeTab) {
       case 'menu':
         return <MainDashboard onNavigate={(id) => setActiveTab(id as Tab)} />;
-      case 'presence':
-        return <PresenceList onBack={() => setActiveTab('menu')} />;
       case 'averbacao':
         return <Averbacao view={averbacaoView} onBack={() => setActiveTab('menu')} />;
       case 'sm_creator':
@@ -668,8 +723,6 @@ export default function App() {
         return <ListaEmails onBack={() => setActiveTab('menu')} />;
       case 'historico':
         return <ConfiguracoesPaginasView initialTab="historico" onBack={() => setActiveTab('menu')} onOpenCadastro={() => setActiveTab('cadastro')} currentUser={currentUser} />;
-      case 'calendario':
-        return <CalendarioView onBack={() => setActiveTab('menu')} />;
       case 'settings':
         return <ConfiguracoesPaginasView initialTab="paginas" onBack={() => setActiveTab('menu')} onOpenCadastro={() => setActiveTab('cadastro')} currentUser={currentUser} />;
       case 'cadastro':
@@ -797,12 +850,8 @@ export default function App() {
         return <Escala onBack={() => setActiveTab('menu')} />;
       case 'disponibilidade':
         return <Disponibilidade onBack={() => setActiveTab('menu')} />;
-      case 'presence':
-        return <PresenceList onBack={() => setActiveTab('menu')} />;
       case 'rotas':
         return <Rotas onBack={() => setActiveTab('menu')} />;
-      case 'lancamento':
-        return <Lancamento onBack={() => setActiveTab('menu')} />;
       case 'ordem_servico':
         return <OrdemServico onBack={() => setActiveTab('menu')} />;
       case 'cobrancas':
@@ -826,14 +875,50 @@ export default function App() {
       lastAccessHeartbeatRef.current = Date.now();
       heartbeatUserOnlineTime(currentUser, delta, false);
     }
-    localStorage.removeItem('logged_user');
-    localStorage.removeItem('user_email');
+    sessionStartedRecordedRef.current = false;
+    signOut(auth).catch(() => {});
+    clearStoredAuthSession();
+    setCurrentUser(null);
     setIsAuthenticated(false);
   };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const checkPeriodicReauth = () => {
+      if (isAuthSessionExpired()) {
+        handleLogout();
+      }
+    };
+    const interval = setInterval(checkPeriodicReauth, 15 * 60 * 1000);
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkPeriodicReauth();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
+  }, [isAuthenticated, currentUser]);
+
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF8F4] text-[#181818] font-sans select-none">
+        <div className="rounded-[24px] border border-[#DFBD69] bg-white px-7 py-5 shadow-[0_14px_40px_rgba(166,124,30,0.16)] flex items-center gap-3.5">
+          <div className="w-5 h-5 rounded-full border-2 border-[#B8861B] border-t-transparent animate-spin" />
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#5A4A24]">
+            Verificando sessão autorizada...
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginScreen onLoginSuccess={(user) => {
       lastAccessHeartbeatRef.current = Date.now();
+      sessionStartedRecordedRef.current = true;
       recordUserSessionStart(user);
       setIsAuthenticated(true);
       setCurrentUser(user);
@@ -846,7 +931,6 @@ export default function App() {
       onSelectTab={(id) => setActiveTab(id as Tab)}
       onOpenSettings={isCurrentUserAdmin ? () => setActiveTab('settings') : undefined}
       onLogout={handleLogout}
-      showPresenceList={Boolean(pageVisibility['presence'])}
       showRotasPage={Boolean(pageVisibility['rotas'])}
       onOpenWallpaper={() => setShowWallpaperModal(prev => !prev)}
       isWallpaperOpen={showWallpaperModal}

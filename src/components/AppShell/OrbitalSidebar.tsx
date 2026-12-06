@@ -6,7 +6,6 @@ import {
   Share2, 
   Sliders, 
   Calendar, 
-  CalendarDays, 
   Route 
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -22,11 +21,9 @@ export const ORBITAL_SIDEBAR_ITEMS: OrbitalSidebarItem[] = [
   { id: 'checklist', label: 'CHECKLIST', icon: ClipboardCheck },
   { id: 'averbacao', label: 'AVERBAÇÃO', icon: FileCheck2 },
   { id: 'sm_creator', label: 'SM', icon: Share2 },
-  { id: 'lancamento', label: 'LANÇAMENTO', icon: Route },
   { id: 'controle', label: 'PRÉ-ALERTA', icon: Sliders },
   { id: 'disponibilidade', label: 'DISPONIBILIDADE', icon: Route },
   { id: 'escala', label: 'ESCALA', icon: Calendar },
-  { id: 'presence', label: 'CALENDÁRIO', icon: CalendarDays },
   { id: 'rotas', label: 'ROTAS', icon: Route },
 ];
 

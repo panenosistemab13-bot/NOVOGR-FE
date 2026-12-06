@@ -31,7 +31,6 @@ import {
   Home,
   Sliders,
   Calendar,
-  Users,
   Route,
   LogOut,
   Settings,
@@ -713,7 +712,6 @@ ${genData.signature}`;
     { id: 'sm_creator', label: 'SM', icon: Truck },
     { id: 'controle', label: 'Controle', icon: Sliders },
     { id: 'escala', label: 'Escala', icon: Calendar },
-    { id: 'presence', label: 'Lista de Presença', icon: Users },
     { id: 'rotas', label: 'Rotas', icon: Route },
   ];
 

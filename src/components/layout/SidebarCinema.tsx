@@ -4,7 +4,6 @@ import {
   LayoutGrid, 
   BarChart3, 
   ShoppingBag, 
-  Users2, 
   Package, 
   FileText, 
   Settings, 
@@ -34,7 +33,6 @@ export const MAIN_NAV_ITEMS: NavItem[] = [
   { id: 'sm_creator', label: 'Solicitação SM', sublabel: 'Monitoramento', icon: Radio },
   { id: 'controle', label: 'Controle', sublabel: 'PGR & Tático', icon: Sliders },
   { id: 'escala', label: 'Escala', sublabel: 'Disponibilidade', icon: Calendar },
-  { id: 'presence', label: 'Presença', sublabel: 'Equipe em campo', icon: Users2 },
   { id: 'rotas', label: 'Rotas', icon: Route, sublabel: 'Trajetos & ETAs' },
   { id: 'config', label: 'Ajustes', sublabel: 'Configurações', icon: Settings },
 ];
