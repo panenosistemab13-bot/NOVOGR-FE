@@ -412,13 +412,14 @@ const findRouteCode = (trechoStr: string, section: 'ida' | 'volta', routes: Rout
 };
 
 const generateStyledTableHtml = (rows: SMRow[], type: 'ida' | 'volta' | 'vespasiano' | 'nordeste') => {
-  if (rows.length === 0) return '';
+  const activeRows = rows.filter(r => Boolean(r.ok));
+  if (activeRows.length === 0) return '';
   const headerBg = type === 'ida' ? '#0A0D10' : type === 'volta' ? '#801414' : type === 'nordeste' ? '#F2B729' : '#166534';
   const headerBorder = type === 'ida' ? '#D9AD5A' : type === 'nordeste' ? '#C98A0C' : headerBg;
   const headerColor = type === 'ida' ? '#E5C27A' : type === 'nordeste' ? '#141311' : '#ffffff';
   
   let rowsHtml = '';
-  rows.forEach((r, idx) => {
+  activeRows.forEach((r, idx) => {
     const isValFilled = !isValorNfEmpty(r.valorNf);
     const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
     rowsHtml += `
@@ -1827,10 +1828,23 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
 
   const copyToEmail = async () => {
     const greeting = getGreeting();
+    const okIdaRows = idaRows.filter(r => Boolean(r.ok));
+    const okVoltaRows = voltaRows.filter(r => Boolean(r.ok));
+    const okNordesteRows = nordesteRows.filter(r => Boolean(r.ok));
+    const okVespasianoRows = vespasianoRows.filter(r => Boolean(r.ok));
+
+    if (okIdaRows.length === 0 && okVoltaRows.length === 0 && okNordesteRows.length === 0 && okVespasianoRows.length === 0) {
+      setRouteToast({
+        message: 'Nenhuma linha marcada com OK!',
+        submessage: 'Marque a coluna OK nas linhas que deseja copiar para o e-mail.'
+      });
+      setTimeout(() => setRouteToast(null), 2500);
+      return;
+    }
 
     const formatRowsText = (rows: SMRow[], title: string) => {
       if (rows.length === 0) return '';
-      let text = `--- ${title} ---\n`;
+      let text = title ? `--- ${title} ---\n` : '';
       text += `DATA | MOTORISTA | PLACA | BAÚ 1 | BAÚ 2 | TRECHO | VALOR NF\n`;
       rows.forEach(r => {
         text += `${r.dataSaida} | ${r.motorista} | ${r.placa} | ${r.bau1} | ${r.bau2} | ${r.trecho} | ${r.valorNf}\n`;
@@ -1843,40 +1857,51 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
         <p>${greeting}!</p>
         <p>Segue relatórios de SM - Ida, Volta, Nordeste e Vespasiano.</p>
         
+        ${okIdaRows.length > 0 ? `
         <div style="margin-top: 20px;">
           <h3 style="color: #D9AD5A; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800;">--- ROTA IDA (PRETO E DOURADO) ---</h3>
           <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: <strong>${getJourneyDate(idaRows)}</strong>!</p>
-          ${generateStyledTableHtml(idaRows, 'ida')}
-        </div>
+          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: <strong>${getJourneyDate(okIdaRows)}</strong>!</p>
+          ${generateStyledTableHtml(okIdaRows, 'ida')}
+        </div>` : ''}
 
+        ${okVoltaRows.length > 0 ? `
         <div style="margin-top: 30px;">
           <h3 style="color: #7f1d1d; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ROTA VOLTA ---</h3>
           <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: <strong>${getJourneyDate(voltaRows)}</strong>!</p>
-          ${generateStyledTableHtml(voltaRows, 'volta')}
-        </div>
+          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: <strong>${getJourneyDate(okVoltaRows)}</strong>!</p>
+          ${generateStyledTableHtml(okVoltaRows, 'volta')}
+        </div>` : ''}
 
+        ${okNordesteRows.length > 0 ? `
         <div style="margin-top: 30px;">
           <h3 style="color: #B47800; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ROTA SANTA LUZIA X NORDESTE ---</h3>
           <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: <strong>${getJourneyDate(nordesteRows)}</strong>!</p>
-          ${generateStyledTableHtml(nordesteRows, 'nordeste')}
-        </div>
+          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: <strong>${getJourneyDate(okNordesteRows)}</strong>!</p>
+          ${generateStyledTableHtml(okNordesteRows, 'nordeste')}
+        </div>` : ''}
 
+        ${okVespasianoRows.length > 0 ? `
         <div style="margin-top: 30px;">
           <h3 style="color: #166534; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ROTA VESPASIANO ---</h3>
           <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: <strong>${getJourneyDate(vespasianoRows)}</strong>!</p>
-          ${generateStyledTableHtml(vespasianoRows, 'vespasiano')}
-        </div>
+          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: <strong>${getJourneyDate(okVespasianoRows)}</strong>!</p>
+          ${generateStyledTableHtml(okVespasianoRows, 'vespasiano')}
+        </div>` : ''}
 
         <p style="margin-top: 20px;"><strong>Total Calculado: ${calculateTotal()}</strong></p>
         <p>Att,</p>
       </div>
     `;
 
-    const textContent = `${greeting}!\n\nSegue relatórios de SM - Ida, Volta, Nordeste e Vespasiano.\n\nROTA IDA\n${greeting}, Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: ${getJourneyDate(idaRows)}!\n${formatRowsText(idaRows, '')}\nROTA VOLTA\n${greeting}, Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: ${getJourneyDate(voltaRows)}!\n${formatRowsText(voltaRows, '')}\nROTA SANTA LUZIA X NORDESTE\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: ${getJourneyDate(nordesteRows)}!\n${formatRowsText(nordesteRows, '')}\nROTA VESPASIANO\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: ${getJourneyDate(vespasianoRows)}!\n${formatRowsText(vespasianoRows, '')}\nTotal Calculado: ${calculateTotal()}\n\nAtt,`;
+    const textSections = [
+      okIdaRows.length > 0 ? `ROTA IDA\n${greeting}, Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: ${getJourneyDate(okIdaRows)}!\n${formatRowsText(okIdaRows, '')}` : '',
+      okVoltaRows.length > 0 ? `ROTA VOLTA\n${greeting}, Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: ${getJourneyDate(okVoltaRows)}!\n${formatRowsText(okVoltaRows, '')}` : '',
+      okNordesteRows.length > 0 ? `ROTA SANTA LUZIA X NORDESTE\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: ${getJourneyDate(okNordesteRows)}!\n${formatRowsText(okNordesteRows, '')}` : '',
+      okVespasianoRows.length > 0 ? `ROTA VESPASIANO\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: ${getJourneyDate(okVespasianoRows)}!\n${formatRowsText(okVespasianoRows, '')}` : '',
+    ].filter(Boolean).join('');
+
+    const textContent = `${greeting}!\n\nSegue relatórios de SM - Ida, Volta, Nordeste e Vespasiano.\n\n${textSections}Total Calculado: ${calculateTotal()}\n\nAtt,`;
 
     const success = await safeCopyHtmlAndText(htmlContent, textContent);
     if (success) {
@@ -1887,12 +1912,22 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
 
   const copySection = async (rows: SMRow[], title: string, setCopiedStatus: React.Dispatch<React.SetStateAction<boolean>>) => {
     if (rows.length === 0) return;
+
+    const okRows = rows.filter(r => Boolean(r.ok));
+    if (okRows.length === 0) {
+      setRouteToast({
+        message: 'Nenhuma linha marcada com OK!',
+        submessage: 'Marque a coluna OK nas linhas que deseja copiar para o e-mail.'
+      });
+      setTimeout(() => setRouteToast(null), 2500);
+      return;
+    }
     
     const isNordeste = title.toUpperCase().includes('NORDESTE');
     const color = isNordeste ? '#B47800' : title.includes('IDA') ? '#0A0D10' : title.includes('VOLTA') ? '#7f1d1d' : '#166534';
     const type = isNordeste ? 'nordeste' : title.includes('IDA') ? 'ida' : title.includes('VOLTA') ? 'volta' : 'vespasiano';
     const greeting = getGreeting();
-    const date = getJourneyDate(rows);
+    const date = getJourneyDate(okRows);
     
     const phrase = isNordeste
       ? `Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: ${date}!`
@@ -1906,13 +1941,13 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
       <h3 style="color: ${color}; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ${title} ---</h3>
       <p style="font-size: 13px;">${greeting},</p>
       <p style="font-size: 13px;">${phrase}</p>
-      ${generateStyledTableHtml(rows, type)}
+      ${generateStyledTableHtml(okRows, type)}
       <p style="margin-top: 15px;">Att,</p>
     </div>`;
 
     let text = `--- ${title} ---\n${greeting},\n${phrase}\n\n`;
     text += `| DATA | MOTORISTA | PLACA | BAÚ 1 | BAÚ 2 | TRECHO | VALOR NF |\n`;
-    rows.forEach(r => {
+    okRows.forEach(r => {
       text += `| ${r.dataSaida} | ${r.motorista} | ${r.placa} | ${r.bau1} | ${r.bau2} | ${r.trecho} | ${r.valorNf} |\n`;
     });
 
