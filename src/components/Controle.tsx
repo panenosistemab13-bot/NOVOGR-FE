@@ -4667,33 +4667,17 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   )}
                 </div>
 
-                {/* BARRA DE AÇÕES (ORGANIZAR COLUNAS E ADICIONAR CARRETA) */}
+                {/* BARRA DE AÇÕES (ADICIONAR CARRETA) */}
                 <div
                   className={cn(
-                    "flex items-center gap-2 mb-3 flex-wrap",
+                    "flex items-center justify-end gap-2 mb-3 flex-wrap",
                     emailTemplate === "clean"
-                      ? "justify-end"
+                      ? ""
                       : emailTemplate === "carmim"
-                        ? "justify-between px-0.5"
-                        : "justify-between bg-[#F5EDDA] p-2.5 rounded-2xl border border-[#C5A059] shadow-xs"
+                        ? "px-0.5"
+                        : "bg-[#F5EDDA] p-2.5 rounded-2xl border border-[#C5A059] shadow-xs"
                   )}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setIsColumnConfigOpen(true)}
-                    className={cn(
-                      "flex items-center gap-2 font-black uppercase text-[9.5px] tracking-wider px-3.5 py-1.5 transition-all cursor-pointer select-none active:scale-95",
-                      emailTemplate === "clean"
-                        ? "bg-white hover:bg-[#FAF9F7] text-[#1C1917] rounded-xl border border-[#C5A059] shadow-2xs"
-                        : emailTemplate === "carmim"
-                          ? "bg-gradient-to-b from-white to-[#F4ECD9] hover:to-[#EFE3C5] text-[#1A1D20] rounded-full border border-[#C5A059] shadow-xs"
-                          : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] rounded-xl border border-[#C5A059] shadow-xs"
-                    )}
-                    title="Mover colunas e ajustar tamanhos manualmente"
-                  >
-                    <Sliders size={13} className="text-[#B8860B]" />
-                    <span>Organizar Colunas & Tamanhos</span>
-                  </button>
                   <div className="flex items-center gap-2">
                     {numCarretas === 1 ? (
                       <button
