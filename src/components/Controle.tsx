@@ -2932,14 +2932,14 @@ export default function Controle({ onBack }: ControleProps) {
       <div style="font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; background-color: #FFFFFF; padding: 12px 14px; color: #1C1917; width: 100%; max-width: 940px; box-sizing: border-box; margin: 0 auto; text-align: left; border-radius: 10px; border: 1px solid #E6E2DA;">
         <p style="font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-weight: 500; color: #1C1917; font-size: 12.5px; margin: 0 0 8px;">${saudacao || "Boa noite,"}</p>
 
-        <!-- CLEAN BRANCO: FAIXA ALERTA BRANCA CENTRALIZADA -->
+        <!-- CLEAN BRANCO: FAIXA ALERTA BRANCA COM LOGOTIPO 3 CORAÇÕES -->
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 10px;border:1px solid #D8D2C7;border-radius:9px;overflow:hidden;background:#FFFFFF;font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;">
           <tr>
-            <td width="100%" valign="middle" align="center" style="width:100%;padding:11px 14px;background-color:#FFFFFF;color:#1C1917;text-align:center;">
+            <td width="100%" valign="middle" align="center" style="width:100%;padding:10px 14px;background-color:#FFFFFF;color:#1C1917;text-align:center;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:collapse;">
                 <tr>
-                  <td width="34" valign="middle" style="width:34px;padding-right:12px;">
-                    <div style="width:32px;height:32px;border:1px solid #F3BFC4;border-radius:50%;text-align:center;line-height:30px;font-size:15px;background:#FDF4F5;">⚠️</div>
+                  <td valign="middle" style="padding-right:14px;">
+                    <img src="${getEmbarqueImgSrc("/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png")}" alt="3 Corações" style="height:42px;width:auto;max-width:100%;object-fit:contain;display:block;">
                   </td>
                   <td valign="middle" style="text-align:center;">
                     <div style="font-size:12.5px;line-height:1.25;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#B91C1C;text-align:center;">
@@ -2955,21 +2955,21 @@ export default function Controle({ onBack }: ControleProps) {
           </tr>
         </table>
 
-        <!-- CLEAN BRANCO: TABELA RESUMO UNIFICADA (NF, TRANSPORTADORA E LOGOTIPO 3 CORAÇÕES + ROTA) -->
+        <!-- CLEAN BRANCO: TABELA RESUMO UNIFICADA (NF, TRANSPORTADORA E ROTA) -->
         <div style="border:1px solid #D8D2C7;border-radius:9px;overflow:hidden;margin-bottom:10px;background-color:#FFFFFF;">
           <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
             <tr style="background-color:#FFFFFF;">
-              <td style="width:35%;padding:10px 8px;border-right:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
+              <td style="width:33%;padding:10px 8px;border-right:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
                 <div style="font-size:8px;font-weight:700;color:#57534E;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">NÚMERO DA NF</div>
                 <div style="font-size:11px;font-weight:500;color:#0F172A;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${nfCombined}</div>
               </td>
-              <td style="width:35%;padding:10px 8px;border-left:1px solid #D0C9BD;border-right:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
+              <td style="width:34%;padding:10px 8px;border-left:1px solid #D0C9BD;border-right:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
                 <div style="font-size:8px;font-weight:700;color:#57534E;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">TRANSPORTADORA</div>
                 <div style="font-size:11px;font-weight:500;color:#0F172A;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${transportadora || "---"}</div>
               </td>
-              <td style="width:30%;padding:6px 8px;border-left:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
-                <img src="${getEmbarqueImgSrc("/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png")}" alt="3 Corações" style="height:40px;width:auto;max-width:100%;object-fit:contain;display:block;margin:0 auto;">
-                ${rota1 ? `<div style="font-size:8.5px;font-weight:700;color:#1C1917;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;margin-top:4px;">${rota1}</div>` : ""}
+              <td style="width:33%;padding:10px 8px;border-left:1px solid #D0C9BD;background-color:#FFFFFF;vertical-align:middle;text-align:center;">
+                <div style="font-size:8px;font-weight:700;color:#57534E;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">ROTA</div>
+                <div style="font-size:11px;font-weight:500;color:#0F172A;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${rota1 || "---"}</div>
               </td>
             </tr>
           </table>
@@ -4549,14 +4549,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                     )}
                     {emailTemplate === "clean" ? (
                       <div className="flex items-center justify-center w-full relative z-10 py-0.5">
-                        <div className="flex items-center gap-3.5 max-w-full">
-                          <div className="shrink-0 w-9 h-9 rounded-full border border-[#F3BFC4] bg-[#FDF4F5] flex items-center justify-center select-none">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.5" strokeLinejoin="round" />
-                              <line x1="12" y1="9" x2="12" y2="14" stroke="#1C1917" strokeWidth="2.2" strokeLinecap="round" />
-                              <circle cx="12" cy="17.2" r="1.15" fill="#1C1917" />
-                            </svg>
-                          </div>
+                        <div className="flex items-center gap-4 max-w-full">
+                          <img
+                            src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                            alt="3 Corações"
+                            className="h-[46px] w-auto shrink-0 object-contain block select-none pointer-events-none"
+                          />
                           <div className="flex flex-col items-center min-w-0 text-center">
                             {alertaResgate.includes("\n") ? (
                               <textarea
@@ -4777,8 +4775,8 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   >
                     <table className="w-full border-collapse text-[12.5px] text-[#0F172A] table-fixed tabular-nums">
                       <tbody>
-                        <tr className="text-center bg-white h-[82px]">
-                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle" style={{ width: "35%" }}>
+                        <tr className="text-center bg-white h-[76px]">
+                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle" style={{ width: "33%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
                               <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
                                 <FileText size={12} className="text-[#B8860B] shrink-0" />
@@ -4808,7 +4806,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                               </div>
                             </div>
                           </td>
-                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle relative" style={{ width: "35%" }}>
+                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle relative" style={{ width: "34%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
                               <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
                                 <Truck size={12} className="text-[#B8860B] shrink-0" />
@@ -4831,19 +4829,18 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-2 bg-white align-middle text-center" style={{ width: "30%" }}>
+                          <td className="px-3 py-2.5 bg-white align-middle text-center" style={{ width: "33%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
-                              <img
-                                src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
-                                alt="3 Corações"
-                                className="h-[48px] w-auto max-w-full object-contain mx-auto block select-none pointer-events-none"
-                              />
+                              <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
+                                <MapPin size={12} className="text-[#B8860B] shrink-0" />
+                                <span>ROTA</span>
+                              </span>
                               <input
                                 type="text"
                                 value={rota1}
                                 onChange={(e) => setRota1(e.target.value)}
                                 spellCheck={false}
-                                className="w-full text-center font-bold uppercase bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-1.5 py-0.5 text-[10.5px] text-[#1C1917] transition-all duration-150 tracking-[0.03em]"
+                                className="w-full text-center font-medium uppercase bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-1.5 py-0.5 text-[13.5px] text-[#0F172A] transition-all duration-150 tracking-[0.03em]"
                                 placeholder="SANTA LUZIA/MG x GUARULHOS/SP;"
                               />
                             </div>
