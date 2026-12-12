@@ -2094,199 +2094,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
               </div>
             </div>
 
-            {/* Assuntos de E-mail Padronizados (Exibidos apenas para as rotas visíveis) */}
-            {Object.values(visibleRoutes).some(Boolean) && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full">
-                {/* Card 1: Rota Ida Subject (Clean Branco + Logotipo Café 3 Corações) */}
-                {visibleRoutes.ida && (
-                  <div
-                    className="relative overflow-hidden rounded-2xl bg-white border border-[#E6E2DA] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)] animate-fade-in"
-                    style={{ fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
-                  >
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E2DA] flex items-center justify-center p-1 shrink-0">
-                        <img
-                          src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
-                          alt="3 Corações"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
-                          style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
-                          <span>Assuntos de E-mail Padronizados</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#57534E]">SM Rota Ida</span>
-                        </div>
-                        <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
-                          {getSubjectIda()}
-                        </span>
-                      </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={copySubjectIda}
-                      className={cn(
-                        "relative z-10 px-4 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap",
-                        subjectIdaCopied
-                          ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] border border-[#D8D2C7] active:scale-95"
-                      )}
-                    >
-                      {subjectIdaCopied ? (
-                        <Check size={14} className="stroke-[2.2]" />
-                      ) : (
-                        <Copy size={14} className="text-[#57534E] stroke-[2]" />
-                      )}
-                      <span>{subjectIdaCopied ? "Copiado!" : "Copiar"}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Card 2: Rota Volta Subject (Clean Branco + Logotipo Café 3 Corações + Cabeçalho Rosa Suave) */}
-                {visibleRoutes.volta && (
-                  <div
-                    className="relative overflow-hidden rounded-2xl bg-white border border-[#E6E2DA] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)] animate-fade-in"
-                    style={{ fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
-                  >
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E2DA] flex items-center justify-center p-1 shrink-0">
-                        <img
-                          src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
-                          alt="3 Corações"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
-                          style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
-                          <span>Assuntos de E-mail Padronizados</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#8E101A]">SM Rota Volta</span>
-                        </div>
-                        <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
-                          {getSubjectVolta()}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={copySubjectVolta}
-                      className={cn(
-                        "relative z-10 px-4 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap",
-                        subjectVoltaCopied
-                          ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#FDECEC] hover:bg-[#FADADA] text-[#8E101A] border border-[#F3B8B8] active:scale-95"
-                      )}
-                    >
-                      {subjectVoltaCopied ? (
-                        <Check size={14} className="stroke-[2.2]" />
-                      ) : (
-                        <Copy size={14} className="text-[#8E101A] stroke-[2]" />
-                      )}
-                      <span>{subjectVoltaCopied ? "Copiado!" : "Copiar"}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Card 3: Rota Santa Luzia x Nordeste Subject */}
-                {visibleRoutes.nordeste && (
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#FFFDF9] via-[#FFFBEB] to-[#FEF08A]/75 border border-[#FDE047] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_4px_14px_rgba(234,179,8,0.08)] animate-fade-in">
-                    {/* Barra vertical amarela na esquerda */}
-                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#EAB308]" />
-                    {/* Detalhe suave de onda amarela no fundo direito */}
-                    <div className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 rounded-full bg-gradient-to-tl from-[#FDE047]/45 to-transparent blur-md" />
-
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1 pl-1">
-                      <div className="w-12 h-12 rounded-full bg-[#F2B729] border border-[#DF9610]/40 flex items-center justify-center text-[#141311] shadow-[0_4px_12px_rgba(242,183,41,0.3)] shrink-0">
-                        <TrendingUp size={20} className="stroke-[2.3]" />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <span className="text-[15px] font-extrabold text-[#1A1917] tracking-tight">
-                            Assuntos de E-mail Padronizados
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#141311] text-[#F2B729] text-[10px] font-extrabold uppercase tracking-wider shadow-2xs">
-                            AUTO
-                          </span>
-                        </div>
-                        <span className="block text-xs font-extrabold uppercase tracking-wide text-[#B47800]">
-                          SM ROTA SANTA LUZIA X NORDESTE
-                        </span>
-                        <span className="block text-xs sm:text-[13px] font-extrabold text-[#1A1917] uppercase tracking-tight truncate">
-                          {getSubjectNordeste()}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={copySubjectNordeste}
-                      className={cn(
-                        "relative z-10 px-5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0",
-                        subjectNordesteCopied
-                          ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#F2B729] hover:bg-[#DF9E14] text-[#141311] border border-[#C98A0C]/40 shadow-2xs active:scale-95"
-                      )}
-                    >
-                      {subjectNordesteCopied ? (
-                        <Check size={14} className="stroke-[2.5]" />
-                      ) : (
-                        <Copy size={14} className="text-[#141311] stroke-[2.2]" />
-                      )}
-                      <span>{subjectNordesteCopied ? "Copiado!" : "Copiar"}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Card 4: Rota Vespasiano Subject */}
-                {visibleRoutes.vespasiano && (
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#FFFDF9] via-[#F2FDF6] to-[#DCFCE7]/80 border border-[#BBF7D0] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_4px_14px_rgba(22,101,52,0.07)] animate-fade-in">
-                    {/* Barra vertical verde na esquerda */}
-                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#166534]" />
-                    {/* Detalhes suaves de onda verde no fundo */}
-                    <div className="pointer-events-none absolute -left-6 -bottom-8 w-36 h-36 rounded-full bg-[#BBF7D0]/45 blur-md" />
-                    <div className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 rounded-full bg-gradient-to-tl from-[#BBF7D0]/50 to-transparent blur-md" />
-
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1 pl-1">
-                      <div className="w-12 h-12 rounded-full bg-[#166534] flex items-center justify-center text-white shadow-[0_4px_12px_rgba(22,101,52,0.3)] shrink-0">
-                        <Truck size={20} className="text-white stroke-[2]" />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <span className="block text-[13px] font-extrabold uppercase tracking-wide text-[#166534]">
-                          SM ROTA VESPASIANO
-                        </span>
-                        <span className="block text-xs sm:text-[13px] font-extrabold text-[#1A1917] uppercase tracking-tight truncate">
-                          {getSubjectVespasiano()}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={copySubjectVespasiano}
-                      className={cn(
-                        "relative z-10 px-5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0",
-                        subjectVespasianoCopied
-                          ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#166534] hover:bg-[#14532D] text-white shadow-[0_4px_12px_rgba(22,101,52,0.25)] active:scale-95"
-                      )}
-                    >
-                      {subjectVespasianoCopied ? (
-                        <Check size={14} className="stroke-[2.5]" />
-                      ) : (
-                        <Copy size={14} className="text-white stroke-[2.2]" />
-                      )}
-                      <span>{subjectVespasianoCopied ? "Copiado!" : "Copiar"}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
@@ -2333,8 +2141,8 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                   MozOsxFontSmoothing: 'grayscale'
                 }}
               >
-                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-2 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
-                  <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-3 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <div className="w-[68px] h-[68px] flex items-center justify-center shrink-0">
                       <img
                         src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
@@ -2346,21 +2154,38 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
                       />
                     </div>
-                    <div className="flex flex-col min-w-0">
-                      <h3 className="text-[14.5px] font-medium text-[#1C1917] tracking-tight leading-snug">
-                        Rota Ida
-                      </h3>
-                      <span className="text-[14.5px] font-normal text-[#1C1917] leading-snug mt-0.5">
-                        Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia:{' '}
-                        <span className="font-medium text-[#1C1917] tabular-nums">
-                          {idaRows[0]?.dataSaida?.trim() || '10/12/2026'}
-                        </span>
-                        !
+                    <div className="flex flex-col min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
+                        <span>Assuntos de E-mail Padronizados</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#57534E]">SM Rota Ida</span>
+                      </div>
+                      <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
+                        {getSubjectIda()}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={copySubjectIda}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap border",
+                        subjectIdaCopied
+                          ? "bg-emerald-600 text-white border-emerald-500"
+                          : "bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] border border-[#D8D2C7] active:scale-95"
+                      )}
+                      title="Copiar Assunto do E-mail"
+                    >
+                      {subjectIdaCopied ? (
+                        <Check size={14} className="stroke-[2.2]" />
+                      ) : (
+                        <Copy size={14} className="text-[#57534E] stroke-[2]" />
+                      )}
+                      <span>{subjectIdaCopied ? "Copiado!" : "Copiar Assunto"}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setIsIdaMaximized(!isIdaMaximized)}
@@ -2716,8 +2541,8 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                   MozOsxFontSmoothing: 'grayscale'
                 }}
               >
-                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-2 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
-                  <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-3 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <div className="w-[68px] h-[68px] flex items-center justify-center shrink-0">
                       <img
                         src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
@@ -2729,21 +2554,38 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
                       />
                     </div>
-                    <div className="flex flex-col min-w-0">
-                      <h3 className="text-[14.5px] font-medium text-[#1C1917] tracking-tight leading-snug">
-                        Rota Volta
-                      </h3>
-                      <span className="text-[14.5px] font-normal text-[#1C1917] leading-snug mt-0.5">
-                        Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia:{' '}
-                        <span className="font-medium text-[#1C1917] tabular-nums">
-                          {voltaRows[0]?.dataSaida?.trim() || '10/12/2026'}
-                        </span>
-                        !
+                    <div className="flex flex-col min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
+                        <span>Assuntos de E-mail Padronizados</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#8E101A]">SM Rota Volta</span>
+                      </div>
+                      <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
+                        {getSubjectVolta()}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={copySubjectVolta}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap border",
+                        subjectVoltaCopied
+                          ? "bg-emerald-600 text-white border-emerald-500"
+                          : "bg-[#FDECEC] hover:bg-[#FADADA] text-[#8E101A] border border-[#F3B8B8] active:scale-95"
+                      )}
+                      title="Copiar Assunto do E-mail"
+                    >
+                      {subjectVoltaCopied ? (
+                        <Check size={14} className="stroke-[2.2]" />
+                      ) : (
+                        <Copy size={14} className="text-[#8E101A] stroke-[2]" />
+                      )}
+                      <span>{subjectVoltaCopied ? "Copiado!" : "Copiar Assunto"}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setIsVoltaMaximized(!isVoltaMaximized)}
