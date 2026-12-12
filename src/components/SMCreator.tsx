@@ -414,13 +414,82 @@ const findRouteCode = (trechoStr: string, section: 'ida' | 'volta', routes: Rout
 const generateStyledTableHtml = (rows: SMRow[], type: 'ida' | 'volta' | 'vespasiano' | 'nordeste') => {
   const activeRows = rows.filter(r => Boolean(r.ok));
   if (activeRows.length === 0) return '';
-  const headerBg = type === 'ida' ? '#0A0D10' : type === 'volta' ? '#801414' : type === 'nordeste' ? '#F2B729' : '#166534';
-  const headerBorder = type === 'ida' ? '#D9AD5A' : type === 'nordeste' ? '#C98A0C' : headerBg;
-  const headerColor = type === 'ida' ? '#E5C27A' : type === 'nordeste' ? '#141311' : '#ffffff';
+
+  if (type === 'ida' || type === 'volta') {
+    const isVolta = type === 'volta';
+    const logoSrc =
+      typeof window !== 'undefined' && window.location?.origin
+        ? `${window.location.origin}/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png`
+        : '/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png';
+
+    const routeTitle = isVolta ? 'Rota Volta' : 'Rota Ida';
+    const routePhrase = isVolta
+      ? 'Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia:'
+      : 'Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia:';
+    const theadBg = isVolta ? '#FDECEC' : '#F4F2ED';
+    const theadColor = isVolta ? '#8E101A' : '#3F3A34';
+    const theadBorder = isVolta ? '#F3B8B8' : '#D0C9BD';
+
+    let cleanRowsHtml = '';
+    activeRows.forEach((r, idx) => {
+      const isValFilled = !isValorNfEmpty(r.valorNf);
+      const bg = idx % 2 === 0 ? '#FFFFFF' : '#FAF9F7';
+      cleanRowsHtml += `
+        <tr style="background-color: ${bg}; height: 34px;">
+          <td style="width: 11%; padding: 7px 6px; text-align: center; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; font-variant-numeric: tabular-nums;">${r.dataSaida || '-'}</td>
+          <td style="width: 25%; padding: 7px 10px; text-align: left; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase;">${r.motorista || '-'}</td>
+          <td style="width: 12%; padding: 7px 6px; text-align: center; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; font-variant-numeric: tabular-nums;">${r.placa || '-'}</td>
+          <td style="width: 11%; padding: 7px 6px; text-align: center; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; font-variant-numeric: tabular-nums;">${r.bau1 || '-'}</td>
+          <td style="width: 11%; padding: 7px 6px; text-align: center; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; font-variant-numeric: tabular-nums;">${r.bau2 || '-'}</td>
+          <td style="width: 18%; padding: 7px 6px; text-align: center; vertical-align: middle; border: 1px solid #E6E2DA; color: #1C1917; font-weight: 500; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase;">${r.trecho || '-'}</td>
+          <td style="width: 12%; padding: 7px 10px; text-align: right; vertical-align: middle; border: 1px solid #E6E2DA; color: ${isValFilled ? '#1C1917' : '#57534E'}; font-weight: ${isValFilled ? '600' : '500'}; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; font-variant-numeric: tabular-nums;">${r.valorNf || '0,00'}</td>
+        </tr>`;
+    });
+
+    return `
+      <div style="width: 100%; max-width: 950px; box-sizing: border-box; margin: 12px 0; background-color: #FFFFFF; border: 1px solid #D8D2C7; border-radius: 10px; overflow: hidden; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-bottom: 1px solid ${isVolta ? '#F3B8B8' : '#E6E2DA'};">
+          <tr>
+            <td style="padding: 10px 14px; vertical-align: middle;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+                <tr>
+                  <td style="padding-right: 12px; vertical-align: middle;">
+                    <img src="${logoSrc}" alt="3 Corações" width="68" height="68" style="width: 68px; height: 68px; max-width: none; object-fit: contain; display: block; image-rendering: -webkit-optimize-contrast;">
+                  </td>
+                  <td style="vertical-align: middle;">
+                    <div style="font-size: 13px; font-weight: 500; color: #1C1917; letter-spacing: -0.01em; line-height: 1.35;">${routeTitle}</div>
+                    <div style="font-size: 13px; font-weight: 400; color: #1C1917; line-height: 1.35; margin-top: 2px;">${routePhrase} <span style="font-weight: 500; color: #1C1917;">${activeRows[0]?.dataSaida?.trim() || '10/12/2026'}</span>!</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; background-color: #FFFFFF;">
+          <thead>
+            <tr style="background-color: ${theadBg}; color: ${theadColor}; height: 36px;">
+              <th style="width: 11%; text-align: center; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 6px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">DATA</th>
+              <th style="width: 25%; text-align: left; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 10px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">MOTORISTA</th>
+              <th style="width: 12%; text-align: center; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 6px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">PLACA</th>
+              <th style="width: 11%; text-align: center; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 6px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">BAÚ 1</th>
+              <th style="width: 11%; text-align: center; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 6px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">BAÚ 2</th>
+              <th style="width: 18%; text-align: center; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 6px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">TRECHO</th>
+              <th style="width: 12%; text-align: right; font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 7px 10px; border: 1px solid ${theadBorder}; border-top: none; color: ${theadColor};">VALOR NF</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${cleanRowsHtml}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  const headerBg = type === 'nordeste' ? '#F2B729' : '#166534';
+  const headerBorder = type === 'nordeste' ? '#C98A0C' : headerBg;
+  const headerColor = type === 'nordeste' ? '#141311' : '#ffffff';
   
   let rowsHtml = '';
   activeRows.forEach((r, idx) => {
-    const isValFilled = !isValorNfEmpty(r.valorNf);
     const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
     rowsHtml += `
       <tr style="background-color: ${bg}; height: 32px;">
@@ -430,13 +499,13 @@ const generateStyledTableHtml = (rows: SMRow[], type: 'ida' | 'volta' | 'vespasi
         <td style="width: 11%; padding: 6px 4px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; color: #0f172a; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; text-transform: uppercase;">${r.bau1 || '-'}</td>
         <td style="width: 11%; padding: 6px 4px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; color: #0f172a; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; text-transform: uppercase;">${r.bau2 || '-'}</td>
         <td style="width: 18%; padding: 6px 4px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; color: #0f172a; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; text-transform: uppercase;">${r.trecho || '-'}</td>
-        <td style="width: 12%; padding: 6px 8px; text-align: right; vertical-align: middle; border: 1px solid #cbd5e1; color: ${type === 'ida' && isValFilled ? '#946c15' : '#0f172a'}; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px;">${r.valorNf || '0,00'}</td>
+        <td style="width: 12%; padding: 6px 8px; text-align: right; vertical-align: middle; border: 1px solid #cbd5e1; color: #0f172a; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px;">${r.valorNf || '0,00'}</td>
       </tr>`;
   });
 
   return `
     <div style="width: 100%; max-width: 950px; box-sizing: border-box; margin: 10px 0;">
-      <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; border: 1px solid ${type === 'ida' ? '#D9AD5A' : '#94a3b8'}; background-color: #ffffff;">
+      <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; border: 1px solid #94a3b8; background-color: #ffffff;">
         <thead>
           <tr style="background-color: ${headerBg}; color: ${headerColor}; height: 36px;">
             <th style="width: 11%; text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; padding: 6px 4px; border: 1px solid ${headerBorder}; color: ${headerColor};">DATA</th>
@@ -1859,17 +1928,11 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
         
         ${okIdaRows.length > 0 ? `
         <div style="margin-top: 20px;">
-          <h3 style="color: #D9AD5A; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800;">--- ROTA IDA (PRETO E DOURADO) ---</h3>
-          <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: <strong>${getJourneyDate(okIdaRows)}</strong>!</p>
           ${generateStyledTableHtml(okIdaRows, 'ida')}
         </div>` : ''}
 
         ${okVoltaRows.length > 0 ? `
-        <div style="margin-top: 30px;">
-          <h3 style="color: #7f1d1d; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ROTA VOLTA ---</h3>
-          <p style="font-size: 13px;">${greeting},</p>
-          <p style="font-size: 13px;">Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: <strong>${getJourneyDate(okVoltaRows)}</strong>!</p>
+        <div style="margin-top: 24px;">
           ${generateStyledTableHtml(okVoltaRows, 'volta')}
         </div>` : ''}
 
@@ -1895,8 +1958,8 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
     `;
 
     const textSections = [
-      okIdaRows.length > 0 ? `ROTA IDA\n${greeting}, Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia: ${getJourneyDate(okIdaRows)}!\n${formatRowsText(okIdaRows, '')}` : '',
-      okVoltaRows.length > 0 ? `ROTA VOLTA\n${greeting}, Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: ${getJourneyDate(okVoltaRows)}!\n${formatRowsText(okVoltaRows, '')}` : '',
+      okIdaRows.length > 0 ? `${formatRowsText(okIdaRows, '')}` : '',
+      okVoltaRows.length > 0 ? `${formatRowsText(okVoltaRows, '')}` : '',
       okNordesteRows.length > 0 ? `ROTA SANTA LUZIA X NORDESTE\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Santa Luzia x Nordeste para as escalas de viagem para o dia: ${getJourneyDate(okNordesteRows)}!\n${formatRowsText(okNordesteRows, '')}` : '',
       okVespasianoRows.length > 0 ? `ROTA VESPASIANO\n${greeting}, Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: ${getJourneyDate(okVespasianoRows)}!\n${formatRowsText(okVespasianoRows, '')}` : '',
     ].filter(Boolean).join('');
@@ -1924,7 +1987,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
     }
     
     const isNordeste = title.toUpperCase().includes('NORDESTE');
-    const color = isNordeste ? '#B47800' : title.includes('IDA') ? '#0A0D10' : title.includes('VOLTA') ? '#7f1d1d' : '#166534';
+    const color = isNordeste ? '#B47800' : title.includes('IDA') ? '#1C1917' : title.includes('VOLTA') ? '#7f1d1d' : '#166534';
     const type = isNordeste ? 'nordeste' : title.includes('IDA') ? 'ida' : title.includes('VOLTA') ? 'volta' : 'vespasiano';
     const greeting = getGreeting();
     const date = getJourneyDate(okRows);
@@ -1937,15 +2000,21 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
           ? `Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia: ${date}!`
           : `Seguem em anexo as solicitações de monitoramento rota Vespasiano para as escalas de viagem para o dia: ${date}!`;
 
-    let html = `<div style="font-family: sans-serif; color: #333;">
-      <h3 style="color: ${color}; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">--- ${title} ---</h3>
+    const isCleanCard = type === 'ida' || type === 'volta';
+    let html = isCleanCard
+      ? `<div style="font-family: 'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #1C1917;">
+      ${generateStyledTableHtml(okRows, type)}
+      <p style="margin-top: 15px;">Att,</p>
+    </div>`
+      : `<div style="font-family: sans-serif; color: #333;">
+      <h3 style="color: ${color}; margin-bottom: 5px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700;">--- ${title} ---</h3>
       <p style="font-size: 13px;">${greeting},</p>
       <p style="font-size: 13px;">${phrase}</p>
       ${generateStyledTableHtml(okRows, type)}
       <p style="margin-top: 15px;">Att,</p>
     </div>`;
 
-    let text = `--- ${title} ---\n${greeting},\n${phrase}\n\n`;
+    let text = isCleanCard ? '' : `--- ${title} ---\n${greeting},\n${phrase}\n\n`;
     text += `| DATA | MOTORISTA | PLACA | BAÚ 1 | BAÚ 2 | TRECHO | VALOR NF |\n`;
     okRows.forEach(r => {
       text += `| ${r.dataSaida} | ${r.motorista} | ${r.placa} | ${r.bau1} | ${r.bau2} | ${r.trecho} | ${r.valorNf} |\n`;
@@ -2028,31 +2097,29 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
             {/* Assuntos de E-mail Padronizados (Exibidos apenas para as rotas visíveis) */}
             {Object.values(visibleRoutes).some(Boolean) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full">
-                {/* Card 1: Rota Ida Subject */}
+                {/* Card 1: Rota Ida Subject (Clean Branco + Logotipo Café 3 Corações) */}
                 {visibleRoutes.ida && (
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#FFFDF9] via-[#FFF9ED] to-[#FDF1D6]/85 border border-[#F2E2C4] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_4px_14px_rgba(218,165,32,0.06)] animate-fade-in">
-                    {/* Barra vertical dourada na esquerda */}
-                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-[#F7C948] to-[#E5A31A]" />
-                    {/* Detalhe suave de onda dourada no fundo direito */}
-                    <div className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 rounded-full bg-gradient-to-tl from-[#FBE5B8]/55 to-transparent blur-md" />
-
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1 pl-1">
-                      <div className="w-12 h-12 rounded-full bg-[#FDF0D2] border border-[#F7DFA8] flex items-center justify-center text-[#D89412] shrink-0">
-                        <Mail size={20} className="stroke-[2]" />
+                  <div
+                    className="relative overflow-hidden rounded-2xl bg-white border border-[#E6E2DA] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)] animate-fade-in"
+                    style={{ fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+                  >
+                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1">
+                      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E2DA] flex items-center justify-center p-1 shrink-0">
+                        <img
+                          src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                          alt="3 Corações"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                          style={{ imageRendering: '-webkit-optimize-contrast' }}
+                        />
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <span className="text-[15px] font-extrabold text-[#1A1917] tracking-tight">
-                            Assuntos de E-mail Padronizados
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#F2B729] text-white text-[10px] font-extrabold uppercase tracking-wider shadow-2xs">
-                            AUTO
-                          </span>
+                        <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
+                          <span>Assuntos de E-mail Padronizados</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#57534E]">SM Rota Ida</span>
                         </div>
-                        <span className="block text-xs font-extrabold uppercase tracking-wide text-[#DC9814]">
-                          SM ROTA IDA
-                        </span>
-                        <span className="block text-xs sm:text-[13px] font-extrabold text-[#1A1917] uppercase tracking-tight truncate">
+                        <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
                           {getSubjectIda()}
                         </span>
                       </div>
@@ -2062,40 +2129,45 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                       type="button"
                       onClick={copySubjectIda}
                       className={cn(
-                        "relative z-10 px-5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0",
+                        "relative z-10 px-4 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap",
                         subjectIdaCopied
                           ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#FCEAC6] hover:bg-[#F9DDA6] text-[#1A1917] border border-[#F3D499]/70 shadow-2xs active:scale-95"
+                          : "bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] border border-[#D8D2C7] active:scale-95"
                       )}
                     >
                       {subjectIdaCopied ? (
-                        <Check size={14} className="stroke-[2.5]" />
+                        <Check size={14} className="stroke-[2.2]" />
                       ) : (
-                        <Copy size={14} className="text-[#78530D] stroke-[2.2]" />
+                        <Copy size={14} className="text-[#57534E] stroke-[2]" />
                       )}
                       <span>{subjectIdaCopied ? "Copiado!" : "Copiar"}</span>
                     </button>
                   </div>
                 )}
 
-                {/* Card 2: Rota Volta Subject */}
+                {/* Card 2: Rota Volta Subject (Clean Branco + Logotipo Café 3 Corações + Cabeçalho Rosa Suave) */}
                 {visibleRoutes.volta && (
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#FFFDF9] via-[#FFF6F5] to-[#FDE8E8]/80 border border-[#F3D6D4] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_4px_14px_rgba(229,9,20,0.06)] animate-fade-in">
-                    {/* Barra vertical vermelha na esquerda */}
-                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#E50914]" />
-                    {/* Detalhes suaves de onda vermelha/rosada no fundo */}
-                    <div className="pointer-events-none absolute -left-6 -bottom-8 w-36 h-36 rounded-full bg-[#FCD5D7]/45 blur-md" />
-                    <div className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 rounded-full bg-gradient-to-tl from-[#FCD5D7]/45 to-transparent blur-md" />
-
-                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1 pl-1">
-                      <div className="w-12 h-12 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-[0_4px_12px_rgba(229,9,20,0.3)] shrink-0">
-                        <Zap size={20} className="fill-white text-white stroke-[2]" />
+                  <div
+                    className="relative overflow-hidden rounded-2xl bg-white border border-[#E6E2DA] px-5 py-4 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)] animate-fade-in"
+                    style={{ fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+                  >
+                    <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1">
+                      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E2DA] flex items-center justify-center p-1 shrink-0">
+                        <img
+                          src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                          alt="3 Corações"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                          style={{ imageRendering: '-webkit-optimize-contrast' }}
+                        />
                       </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <span className="block text-[13px] font-extrabold uppercase tracking-wide text-[#C90812]">
-                          SM ROTA VOLTA
-                        </span>
-                        <span className="block text-xs sm:text-[13px] font-extrabold text-[#1A1917] uppercase tracking-tight truncate">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 text-[11px] font-medium text-[#78716C]">
+                          <span>Assuntos de E-mail Padronizados</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#8E101A]">SM Rota Volta</span>
+                        </div>
+                        <span className="block text-xs sm:text-[13.5px] font-semibold text-[#1C1917] tracking-tight truncate">
                           {getSubjectVolta()}
                         </span>
                       </div>
@@ -2105,16 +2177,16 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                       type="button"
                       onClick={copySubjectVolta}
                       className={cn(
-                        "relative z-10 px-5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0",
+                        "relative z-10 px-4 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap",
                         subjectVoltaCopied
                           ? "bg-emerald-600 text-white shadow-xs"
-                          : "bg-[#E50914] hover:bg-[#C40710] text-white shadow-[0_4px_12px_rgba(229,9,20,0.28)] active:scale-95"
+                          : "bg-[#FDECEC] hover:bg-[#FADADA] text-[#8E101A] border border-[#F3B8B8] active:scale-95"
                       )}
                     >
                       {subjectVoltaCopied ? (
-                        <Check size={14} className="stroke-[2.5]" />
+                        <Check size={14} className="stroke-[2.2]" />
                       ) : (
-                        <Copy size={14} className="text-white stroke-[2.2]" />
+                        <Copy size={14} className="text-[#8E101A] stroke-[2]" />
                       )}
                       <span>{subjectVoltaCopied ? "Copiado!" : "Copiar"}</span>
                     </button>
@@ -2251,47 +2323,70 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                 </div>
               )}
 
-              {/* ROTA IDA (Cor Preta) */}
+              {/* ROTA IDA (Clean Branco com Logotipo Café 3 Corações) */}
               {visibleRoutes.ida && (
-              <section className="space-y-3 font-sans">
-                <div className="flex items-center justify-between bg-[#0A0D10] text-white p-3.5 rounded-2xl shadow-md border border-[#C49A45]/40">
-                  <div className="flex items-center gap-2.5">
-                    <TrendingUp size={18} className="text-[#E5B84B]" /> 
-                    <h3 className="text-sm font-mono font-bold text-white uppercase tracking-wider">
-                      Rota Ida
-                    </h3>
-                    <span className="text-[10px] font-mono font-black bg-[#1A1E24] text-[#E5B84B] border border-[#C49A45]/50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                      PRETO & DOURADO / VIP
-                    </span>
+              <section
+                className="space-y-3"
+                style={{
+                  fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                  WebkitFontSmoothing: 'antialiased',
+                  MozOsxFontSmoothing: 'grayscale'
+                }}
+              >
+                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-2 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-[68px] h-[68px] flex items-center justify-center shrink-0">
+                      <img
+                        src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                        alt="3 Corações"
+                        width={68}
+                        height={68}
+                        referrerPolicy="no-referrer"
+                        className="w-[68px] h-[68px] object-contain"
+                        style={{ imageRendering: '-webkit-optimize-contrast' }}
+                      />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <h3 className="text-[14.5px] font-medium text-[#1C1917] tracking-tight leading-snug">
+                        Rota Ida
+                      </h3>
+                      <span className="text-[14.5px] font-normal text-[#1C1917] leading-snug mt-0.5">
+                        Seguem em anexo as solicitações de monitoramento para as escalas de viagem para o dia:{' '}
+                        <span className="font-medium text-[#1C1917] tabular-nums">
+                          {idaRows[0]?.dataSaida?.trim() || '10/12/2026'}
+                        </span>
+                        !
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsIdaMaximized(!isIdaMaximized)}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#1C2026] hover:bg-[#2A303A] text-[#E6D2A3] transition-all shadow-xs cursor-pointer border border-[#C49A45]/40 active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] transition-all cursor-pointer border border-[#E6E2DA] active:scale-95"
                       title={isIdaMaximized ? 'Minimizar' : 'Maximizar'}
                     >
-                      {isIdaMaximized ? <ChevronUp size={16} className="stroke-[2.5]" /> : <ChevronDown size={16} className="stroke-[2.5]" />}
+                      {isIdaMaximized ? <ChevronUp size={16} className="stroke-[2]" /> : <ChevronDown size={16} className="stroke-[2]" />}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => addNewRow('ida')}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-gradient-to-br from-[#E6D2A3] to-[#C49A45] text-[#0A0D10] transition-all shadow-sm cursor-pointer hover:brightness-110 active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#1C1917] hover:bg-[#292524] text-white transition-all shadow-xs cursor-pointer active:scale-95"
                       title="Adicionar Linha"
                     >
-                      <Plus size={16} className="stroke-[2.8]" />
+                      <Plus size={16} className="stroke-[2.2]" />
                     </button>
 
                     {idaRows.length > 0 && (
                       <button
                         type="button"
                         onClick={copyIdaToVolta}
-                        className="w-9 h-9 rounded-full flex items-center justify-center bg-[#1C2026] hover:bg-[#2A303A] text-[#E6D2A3] transition-all shadow-xs cursor-pointer border border-[#C49A45]/40 active:scale-95"
+                        className="w-9 h-9 rounded-full flex items-center justify-center bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] transition-all cursor-pointer border border-[#E6E2DA] active:scale-95"
                         title="Enviar para Volta (Invertendo Trecho)"
                       >
-                        <ArrowRightLeft size={15} className="text-[#E5B84B] stroke-[2.3]" />
+                        <ArrowRightLeft size={15} className="text-[#57534E] stroke-[2]" />
                       </button>
                     )}
 
@@ -2300,24 +2395,24 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                         type="button"
                         onClick={() => copySection(idaRows, 'ROTA IDA', setIdaCopied)}
                         className={cn(
-                          "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs border active:scale-95",
+                          "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer border active:scale-95",
                           idaCopied
                             ? "bg-emerald-600 text-white border-emerald-500"
-                            : "bg-[#1C2026] hover:bg-[#2A303A] text-[#E6D2A3] border-[#C49A45]/40"
+                            : "bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] border-[#E6E2DA]"
                         )}
                         title={idaCopied ? 'Copiado!' : 'Copiar Ida'}
                       >
-                        {idaCopied ? <Check size={15} className="stroke-[2.5]" /> : <Copy size={15} className="stroke-[2.2]" />}
+                        {idaCopied ? <Check size={15} className="stroke-[2.2]" /> : <Copy size={15} className="text-[#57534E] stroke-[2]" />}
                       </button>
                     )}
 
                     <button
                       type="button"
                       onClick={() => saveIda([], true)}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#C91F2D] hover:bg-[#a61723] text-white cursor-pointer shadow-xs transition-all active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] cursor-pointer transition-all active:scale-95"
                       title="Limpar Rota Ida"
                     >
-                      <Trash2 size={15} className="stroke-[2.2]" />
+                      <Trash2 size={15} className="stroke-[2]" />
                     </button>
                   </div>
                 </div>
@@ -2326,40 +2421,40 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                   "transition-all duration-300 ease-in-out",
                   isIdaMaximized ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden"
                 )}>
-                  {/* Styled Table Frame */}
-                  <div className="bg-[#FFFCF6] border border-[#E6D2A3] rounded-2xl p-2.5 shadow-sm overflow-hidden relative">
+                  {/* Clean Table Frame */}
+                  <div className="bg-white border border-[#E6E2DA] rounded-2xl p-3 shadow-[0_2px_10px_rgba(28,25,23,0.04)] overflow-hidden relative">
                     {idaRows.length === 0 ? (
-                      <div className="p-8 flex flex-col items-center justify-center text-center bg-[#F5F0E6] border border-dashed border-[#E6D2A3] rounded-xl text-[#25231F]">
-                        <Clipboard className="text-[#C49A45] w-8 h-8 mb-2" />
-                        <p className="text-xs text-[#25231F] mb-3 font-bold font-mono">Cole aqui as informações da Rota Ida ou adicione manualmente</p>
+                      <div className="p-8 flex flex-col items-center justify-center text-center bg-[#FAF9F7] border border-dashed border-[#D8D2C7] rounded-xl text-[#1C1917]">
+                        <Clipboard className="text-[#B8860B] w-7 h-7 mb-2 stroke-[1.75]" />
+                        <p className="text-xs text-[#57534E] mb-3 font-medium">Cole aqui as informações da Rota Ida ou adicione manualmente</p>
                         <div className="flex flex-col gap-2.5 w-full max-w-md">
                           <textarea 
                             onPaste={(e) => handlePaste(e, 'ida')}
                             placeholder="Ctrl+V aqui para colar escala..."
-                            className="w-full h-20 bg-white border border-[#E6D2A3] rounded-xl p-3 text-xs font-mono text-[#25231F] font-bold outline-none placeholder-[#7A756D] focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/40 resize-none shadow-inner"
+                            className="w-full h-20 bg-white border border-[#D8D2C7] rounded-xl p-3 text-xs font-normal text-[#1C1917] outline-none placeholder-[#A8A29E] focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/30 resize-none"
                           />
                           <button 
                             onClick={() => addNewRow('ida')}
-                            className="w-full py-2.5 bg-gradient-to-r from-[#E6D2A3] to-[#C49A45] hover:brightness-105 text-[#25231F] rounded-xl text-xs font-mono font-black uppercase transition-colors cursor-pointer shadow-sm active:scale-[0.98]"
+                            className="w-full py-2.5 bg-[#1C1917] hover:bg-[#292524] text-white rounded-xl text-xs font-medium tracking-wide transition-colors cursor-pointer active:scale-[0.98]"
                           >
                             <Plus size={14} className="inline mr-1" /> Adicionar linha manualmente
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-xl border border-[#E6D2A3]/60 shadow-inner">
-                        <table className="w-full text-left border-collapse font-sans">
+                      <div className="overflow-x-auto rounded-xl border border-[#D8D2C7] bg-white">
+                        <table className="w-full text-left border-collapse tabular-nums">
                           <thead>
-                            <tr className="bg-[#F5F0E6] border-b border-[#E6D2A3] text-[#25231F] text-[11px] uppercase font-mono font-bold tracking-wider h-11">
-                              <th className="px-2 py-2.5 w-8 text-center text-[#C49A45]">#</th>
-                              <th className="px-2 py-2.5 w-10 text-center text-[#C49A45]">OK</th>
-                              <th className="px-2 py-2.5 w-28 text-center text-[#25231F]">DATA</th>
-                              <th className="px-2 py-2.5 text-[#25231F]">MOTORISTA</th>
-                              <th className="px-2 py-2.5 w-28 text-center text-[#25231F]">PLACA</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">BAÚ 1</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">BAÚ 2</th>
-                              <th className="px-2 py-2.5 text-center text-[#25231F]">TRECHO</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">
+                            <tr className="bg-[#F4F2ED] border-b border-[#D0C9BD] text-[#3F3A34] text-[11px] uppercase font-semibold tracking-[0.06em] h-10">
+                              <th className="px-2 py-2.5 w-8 text-center text-[#78716C]">#</th>
+                              <th className="px-2 py-2.5 w-10 text-center text-[#78716C]">OK</th>
+                              <th className="px-2 py-2.5 w-28 text-center text-[#3F3A34]">DATA</th>
+                              <th className="px-2 py-2.5 text-[#3F3A34]">MOTORISTA</th>
+                              <th className="px-2 py-2.5 w-28 text-center text-[#3F3A34]">PLACA</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#3F3A34]">BAÚ 1</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#3F3A34]">BAÚ 2</th>
+                              <th className="px-2 py-2.5 text-center text-[#3F3A34]">TRECHO</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#3F3A34]">
                                 <div className="flex items-center justify-center gap-1">
                                   <span>ROTAS</span>
                                   <button
@@ -2368,45 +2463,43 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     className={cn(
                                       "p-1 rounded transition-all cursor-pointer border",
                                       copiedRouteKey === 'header-ida'
-                                        ? "bg-[#292820] text-[#D6A84F] border-[#D6A84F]"
-                                        : "bg-transparent text-[#7A756D] border-transparent hover:text-[#25231F] hover:bg-[#E6D2A3]/70 hover:border-[#E6D2A3]"
+                                        ? "bg-[#1C1917] text-white border-[#1C1917]"
+                                        : "bg-transparent text-[#78716C] border-transparent hover:text-[#1C1917] hover:bg-white hover:border-[#D8D2C7]"
                                     )}
                                     title="Copiar todos os números de rotas da Rota Ida"
                                   >
-                                    {copiedRouteKey === 'header-ida' ? <Check size={11} className="text-[#D6A84F]" /> : <Copy size={11} />}
+                                    {copiedRouteKey === 'header-ida' ? <Check size={11} /> : <Copy size={11} />}
                                   </button>
                                 </div>
                               </th>
-                              <th className="px-2.5 py-2 w-48 text-right text-[#25231F] select-none transition-colors border-l border-[#E6D2A3]/50">
-                                <div className="flex items-center justify-between gap-1 mb-1">
+                              <th className="px-2.5 py-2 w-48 text-right text-[#3F3A34] select-none transition-colors border-l border-[#D8D2C7]">
+                                <div className="flex items-center justify-between gap-1">
                                   <span 
                                     onClick={() => sortRowsByValorNf('ida')}
-                                    className="cursor-pointer hover:text-[#C49A45] flex items-center gap-1 font-mono font-bold text-[10px] uppercase tracking-wider"
+                                    className="cursor-pointer hover:text-[#1C1917] flex items-center gap-1 font-semibold text-[10.5px] uppercase tracking-[0.05em]"
                                     title="Clique para organizar: Valores adicionados no topo, vazios no final"
                                   >
                                     VALOR TOTAL DA NF
-                                    <ArrowDownUp size={11} className="text-[#C49A45]" />
+                                    <ArrowDownUp size={11} className="text-[#B8860B]" />
                                   </span>
-                                  <span className="text-[9px] font-mono text-[#7A756D] font-normal">(R$)</span>
+                                  <span className="text-[9.5px] text-[#78716C] font-normal">(R$)</span>
                                 </div>
                               </th>
-                              <th className="px-2 py-2.5 w-12 text-center text-[#25231F]">AÇÕES</th>
+                              <th className="px-2 py-2.5 w-12 text-center text-[#3F3A34]">AÇÕES</th>
                             </tr>
                           </thead>
-                          <tbody className="bg-[#FFFCF6] divide-y divide-[#E6D2A3]/30">
+                          <tbody className="bg-white divide-y divide-[#E6E2DA]">
                             {idaRows.map((row, i) => {
                               const hasValue = !isValorNfEmpty(row.valorNf);
                               return (
                                 <tr 
                                   key={i} 
                                   className={cn(
-                                    "text-xs text-[#25231F] group/row font-bold transition-colors",
-                                    hasValue 
-                                      ? "bg-[#FDFBF7] hover:bg-[#F5F0E6]/70" 
-                                      : "hover:bg-[#F5F0E6]/50"
+                                    "text-xs text-[#1C1917] group/row font-medium transition-colors",
+                                    i % 2 === 1 ? "bg-[#FAF9F7] hover:bg-[#F4F2ED]/60" : "bg-white hover:bg-[#FAF9F7]"
                                   )}
                                 >
-                                  <td className="p-1.5 text-center text-[#C49A45] font-mono text-xs w-8">
+                                  <td className="p-1.5 text-center text-[#78716C] font-medium text-xs w-8 tabular-nums">
                                     {i + 1}
                                   </td>
                                   <td className="p-1.5 text-center w-10">
@@ -2416,12 +2509,12 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       className={cn(
                                         "w-5 h-5 mx-auto flex items-center justify-center rounded border transition-all cursor-pointer",
                                         row.ok 
-                                          ? "bg-[#292820] border-[#C49A45] text-[#C49A45] shadow-xs" 
-                                          : "bg-[#F5F0E6] border-[#E6D2A3] text-transparent hover:border-[#C49A45]"
+                                          ? "bg-[#1C1917] border-[#1C1917] text-white shadow-2xs" 
+                                          : "bg-white border-[#D0C9BD] text-transparent hover:border-[#1C1917]"
                                       )}
                                       title={row.ok ? "Marcar como pendente" : "Marcar como OK"}
                                     >
-                                      <Check size={12} className="stroke-[3]" />
+                                      <Check size={12} className="stroke-[2.5]" />
                                     </button>
                                   </td>
                                   <td className="p-1.5">
@@ -2429,7 +2522,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.dataSaida}
                                       onChange={(e) => updateRowValue(i, 'dataSaida', e.target.value, 'ida')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs tabular-nums"
                                     />
                                   </td>
                                   <td className="p-1.5 group/cell">
@@ -2438,11 +2531,11 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                         type="text"
                                         value={row.motorista}
                                         onChange={(e) => updateRowValue(i, 'motorista', e.target.value, 'ida')}
-                                        className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2.5 focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs"
+                                        className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2.5 focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs"
                                       />
                                       <button 
                                         onClick={() => safeCopyText(row.motorista)}
-                                        className="opacity-0 group-hover/cell:opacity-100 p-1.5 bg-[#F5F0E6] hover:bg-white border border-[#E6D2A3] rounded text-[#25231F] transition-all shrink-0 cursor-pointer shadow-xs"
+                                        className="opacity-0 group-hover/cell:opacity-100 p-1.5 bg-white hover:bg-[#FAF9F7] border border-[#D8D2C7] rounded text-[#57534E] hover:text-[#1C1917] transition-all shrink-0 cursor-pointer"
                                         title="Copiar Motorista"
                                       >
                                         <Copy size={12} />
@@ -2454,7 +2547,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.placa}
                                       onChange={(e) => updateRowValue(i, 'placa', e.target.value, 'ida')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs font-mono tracking-wider"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs tabular-nums tracking-wide"
                                     />
                                   </td>
                                   <td className="p-1.5 text-center">
@@ -2462,7 +2555,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.bau1}
                                       onChange={(e) => updateRowValue(i, 'bau1', e.target.value, 'ida')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs tabular-nums"
                                     />
                                   </td>
                                   <td className="p-1.5 text-center">
@@ -2470,7 +2563,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.bau2}
                                       onChange={(e) => updateRowValue(i, 'bau2', e.target.value, 'ida')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs tabular-nums"
                                     />
                                   </td>
                                   <td className="p-1.5 text-center">
@@ -2478,7 +2571,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.trecho}
                                       onChange={(e) => updateRowValue(i, 'trecho', e.target.value, 'ida')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C49A45] focus:ring-1 focus:ring-[#C49A45]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25 outline-none transition-all uppercase text-xs"
                                     />
                                   </td>
                                   <td className="p-1.5 text-center">
@@ -2492,23 +2585,23 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                           type="button"
                                           onClick={() => copySingleRouteCode(routeCode, keyId)}
                                           className={cn(
-                                            "group/route relative inline-flex items-center justify-center gap-1 font-extrabold text-xs rounded-md py-1.5 px-2.5 min-w-[58px] text-center transition-all cursor-pointer shadow-xs border select-all",
+                                            "group/route relative inline-flex items-center justify-center gap-1 font-medium text-xs rounded-md py-1.5 px-2.5 min-w-[58px] text-center transition-all cursor-pointer border select-all tabular-nums",
                                             isCopied
-                                              ? "bg-[#292820] text-[#D6A84F] border-[#D6A84F] ring-2 ring-[#D6A84F]/30 scale-105"
-                                              : "bg-[#F5F0E6] border-[#E6D2A3] text-[#25231F] hover:bg-[#E6D2A3] hover:border-[#C49A45] hover:shadow-sm active:scale-95"
+                                              ? "bg-[#1C1917] text-white border-[#1C1917] scale-105"
+                                              : "bg-[#FAF9F7] border-[#D8D2C7] text-[#1C1917] hover:bg-[#F4F2ED] hover:border-[#B8860B]/50 active:scale-95"
                                           )}
                                           title={isCopied ? "Número da rota copiado!" : `Clique para copiar a rota: ${routeCode}`}
                                         >
-                                          <span className="font-mono tracking-wide">{routeCode}</span>
+                                          <span className="tracking-wide">{routeCode}</span>
                                           {isCopied ? (
-                                            <Check size={12} className="text-[#D6A84F] shrink-0" />
+                                            <Check size={12} className="text-white shrink-0" />
                                           ) : (
-                                            <Copy size={11} className="text-[#7A756D] group-hover/route:text-[#25231F] opacity-60 group-hover/route:opacity-100 transition-opacity shrink-0" />
+                                            <Copy size={11} className="text-[#78716C] group-hover/route:text-[#1C1917] opacity-60 group-hover/route:opacity-100 transition-opacity shrink-0" />
                                           )}
                                         </button>
                                       ) : (
                                         <div 
-                                          className="bg-[#F5F0E6]/70 border border-[#E6D2A3]/60 text-[#7A756D] font-mono font-bold text-xs rounded-md py-1.5 px-2 inline-block min-w-[58px] text-center select-none"
+                                          className="bg-[#FAF9F7] border border-[#E6E2DA] text-[#A8A29E] font-medium text-xs rounded-md py-1.5 px-2 inline-block min-w-[58px] text-center select-none tabular-nums"
                                           title="Código da rota obtido da página de Rotas"
                                         >
                                           ---
@@ -2516,35 +2609,35 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       );
                                     })()}
                                   </td>
-                                  <td className="p-1.5 text-right font-extrabold group/cell border-l border-[#E6D2A3]/40">
+                                  <td className="p-1.5 text-right font-medium group/cell border-l border-[#E6E2DA]">
                                     <div className="flex items-center justify-end gap-1.5">
                                       {/* Botão de Importação Direta de PDF para esta Linha */}
                                       <button 
                                         type="button"
                                         onClick={() => openPdfModal('ida', i)}
                                         className={cn(
-                                          "px-2 py-1.5 rounded-lg flex items-center gap-1 text-[10px] font-mono font-extrabold transition-all cursor-pointer shrink-0 shadow-xs border",
+                                          "px-2 py-1.5 rounded-lg flex items-center gap-1 text-[10.5px] font-medium transition-all cursor-pointer shrink-0 border",
                                           hasValue 
-                                            ? "bg-[#292820] text-[#E6D2A3] hover:bg-[#38372d] hover:text-white border-[#C49A45]/60" 
-                                            : "bg-[#F5F0E6] text-[#25231F] hover:bg-[#292820] hover:text-[#E6D2A3] border-[#E6D2A3] hover:border-[#C49A45]"
+                                            ? "bg-[#1C1917] text-white hover:bg-[#292524] border-[#1C1917]" 
+                                            : "bg-[#FAF9F7] text-[#1C1917] hover:bg-[#F4F2ED] border-[#D8D2C7]"
                                         )}
                                         title="Importar uma ou várias Notas Fiscais (PDF) para esta linha"
                                       >
-                                        <FileText size={11} className={hasValue ? "text-[#C49A45]" : "text-[#7A756D]"} />
+                                        <FileText size={11} className={hasValue ? "text-[#E5C27A]" : "text-[#78716C]"} />
                                         <span>PDF</span>
                                       </button>
 
                                       <button 
                                         type="button"
                                         onClick={() => safeCopyText(row.valorNf)}
-                                        className="p-1.5 text-[#7A756D] hover:text-[#25231F] hover:bg-[#F5F0E6] rounded-md transition-colors shrink-0 cursor-pointer"
+                                        className="p-1.5 text-[#78716C] hover:text-[#1C1917] hover:bg-[#FAF9F7] rounded-md transition-colors shrink-0 cursor-pointer"
                                         title="Copiar Valor"
                                       >
                                         <Copy size={12} />
                                       </button>
 
                                       <div className="relative flex items-center w-full min-w-[110px]">
-                                        <span className="absolute left-2 text-[10px] font-mono font-bold text-[#7A756D] pointer-events-none">R$</span>
+                                        <span className="absolute left-2 text-[10.5px] font-normal text-[#78716C] pointer-events-none">R$</span>
                                         <input 
                                           type="text"
                                           value={row.valorNf}
@@ -2557,10 +2650,10 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                           onFocus={(e) => e.target.select()}
                                           placeholder="0,00"
                                           className={cn(
-                                            "w-full rounded-md py-1.5 pl-6 pr-2 text-right outline-none transition-all text-xs font-mono font-extrabold border border-[#E6D2A3]",
+                                            "w-full rounded-md py-1.5 pl-6 pr-2 text-right outline-none transition-all text-xs font-medium border tabular-nums",
                                             hasValue 
-                                              ? "bg-white text-[#25231F] border-[#C49A45]/40 shadow-xs focus:ring-1 focus:ring-[#C49A45]" 
-                                              : "bg-[#F5F0E6] text-stone-500 placeholder-stone-400 focus:bg-white focus:border-[#C49A45] focus:text-[#25231F]"
+                                              ? "bg-white text-[#1C1917] border-[#D0C9BD] focus:border-[#B8860B] focus:ring-1 focus:ring-[#B8860B]/25" 
+                                              : "bg-[#FAF9F7] border-[#E6E2DA] text-[#78716C] placeholder-[#A8A29E] focus:bg-white focus:border-[#B8860B] focus:text-[#1C1917]"
                                           )}
                                         />
                                       </div>
@@ -2574,7 +2667,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                           disabled={i === 0}
                                           className={cn(
                                             "p-0.5 rounded transition-colors cursor-pointer",
-                                            i === 0 ? "text-stone-300 cursor-not-allowed" : "text-[#292820] hover:text-[#C49A45]"
+                                            i === 0 ? "text-stone-300 cursor-not-allowed" : "text-[#57534E] hover:text-[#1C1917]"
                                           )}
                                           title="Mover para cima"
                                         >
@@ -2585,7 +2678,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                           disabled={i === idaRows.length - 1}
                                           className={cn(
                                             "p-0.5 rounded transition-colors cursor-pointer",
-                                            i === idaRows.length - 1 ? "text-stone-300 cursor-not-allowed" : "text-[#292820] hover:text-[#C49A45]"
+                                            i === idaRows.length - 1 ? "text-stone-300 cursor-not-allowed" : "text-[#57534E] hover:text-[#1C1917]"
                                           )}
                                           title="Mover para baixo"
                                         >
@@ -2594,7 +2687,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       </div>
                                       <button 
                                         onClick={() => saveIda(idaRows.filter((_, idx) => idx !== i), true)} 
-                                        className="p-1.5 text-[#C91F2D] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                        className="p-1.5 text-[#B91C1C] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                                         title="Remover Linha"
                                       >
                                         <Trash2 size={15} />
@@ -2613,37 +2706,60 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
               </section>
               )}
 
-              {/* ROTA VOLTA (Cor Vermelha) */}
+              {/* ROTA VOLTA (Clean Branco com Logotipo Café 3 Corações e Cabeçalho Rosa Suave) */}
               {visibleRoutes.volta && (
-              <section className="space-y-3 font-sans animate-fade-in">
-                <div className="flex items-center justify-between bg-[#A80C14] text-white p-3.5 rounded-2xl shadow-md border border-[#7F090F]">
-                  <div className="flex items-center gap-2.5">
-                    <Download size={18} className="rotate-180 text-white" /> 
-                    <h3 className="text-sm font-mono font-bold text-white uppercase tracking-wider">
-                      Rota Volta
-                    </h3>
-                    <span className="text-[10px] font-mono font-black bg-black/25 text-white border border-white/25 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                      VERMELHA
-                    </span>
+              <section
+                className="space-y-3 animate-fade-in"
+                style={{
+                  fontFamily: "'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                  WebkitFontSmoothing: 'antialiased',
+                  MozOsxFontSmoothing: 'grayscale'
+                }}
+              >
+                <div className="flex items-center justify-between bg-white text-[#1C1917] px-5 py-2 rounded-2xl shadow-[0_2px_10px_rgba(28,25,23,0.04)] border border-[#E6E2DA]">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-[68px] h-[68px] flex items-center justify-center shrink-0">
+                      <img
+                        src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                        alt="3 Corações"
+                        width={68}
+                        height={68}
+                        referrerPolicy="no-referrer"
+                        className="w-[68px] h-[68px] object-contain"
+                        style={{ imageRendering: '-webkit-optimize-contrast' }}
+                      />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <h3 className="text-[14.5px] font-medium text-[#1C1917] tracking-tight leading-snug">
+                        Rota Volta
+                      </h3>
+                      <span className="text-[14.5px] font-normal text-[#1C1917] leading-snug mt-0.5">
+                        Seguem em anexo as solicitações de monitoramento rota de volta para as escalas de viagem para o dia:{' '}
+                        <span className="font-medium text-[#1C1917] tabular-nums">
+                          {voltaRows[0]?.dataSaida?.trim() || '10/12/2026'}
+                        </span>
+                        !
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsVoltaMaximized(!isVoltaMaximized)}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/45 text-white transition-all shadow-xs cursor-pointer border border-white/25 active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] transition-all cursor-pointer border border-[#E6E2DA] active:scale-95"
                       title={isVoltaMaximized ? 'Minimizar' : 'Maximizar'}
                     >
-                      {isVoltaMaximized ? <ChevronUp size={16} className="stroke-[2.5]" /> : <ChevronDown size={16} className="stroke-[2.5]" />}
+                      {isVoltaMaximized ? <ChevronUp size={16} className="stroke-[2]" /> : <ChevronDown size={16} className="stroke-[2]" />}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => addNewRow('volta')}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-white hover:bg-red-50 text-[#A80C14] transition-all shadow-sm cursor-pointer active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#1C1917] hover:bg-[#292524] text-white transition-all shadow-xs cursor-pointer active:scale-95"
                       title="Adicionar Linha"
                     >
-                      <Plus size={16} className="stroke-[2.8]" />
+                      <Plus size={16} className="stroke-[2.2]" />
                     </button>
 
                     {voltaRows.length > 0 && (
@@ -2651,24 +2767,24 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                         type="button"
                         onClick={() => copySection(voltaRows, 'ROTA VOLTA', setVoltaCopied)}
                         className={cn(
-                          "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs border active:scale-95",
+                          "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer border active:scale-95",
                           voltaCopied
-                            ? "bg-emerald-600 text-white border-emerald-400"
-                            : "bg-black/30 hover:bg-black/45 text-white border-white/25"
+                            ? "bg-emerald-600 text-white border-emerald-500"
+                            : "bg-[#FAF9F7] hover:bg-[#F4F2ED] text-[#1C1917] border-[#E6E2DA]"
                         )}
                         title={voltaCopied ? 'Copiado!' : 'Copiar Volta'}
                       >
-                        {voltaCopied ? <Check size={15} className="stroke-[2.5]" /> : <Copy size={15} className="stroke-[2.2]" />}
+                        {voltaCopied ? <Check size={15} className="stroke-[2.2]" /> : <Copy size={15} className="text-[#57534E] stroke-[2]" />}
                       </button>
                     )}
 
                     <button
                       type="button"
                       onClick={() => saveVolta([], true)}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#0A0D10] hover:bg-[#1C2026] text-white border border-white/20 cursor-pointer shadow-xs transition-all active:scale-95"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] cursor-pointer transition-all active:scale-95"
                       title="Limpar Rota Volta"
                     >
-                      <Trash2 size={15} className="stroke-[2.2]" />
+                      <Trash2 size={15} className="stroke-[2]" />
                     </button>
                   </div>
                 </div>
@@ -2677,40 +2793,40 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                   "transition-all duration-300 ease-in-out",
                   isVoltaMaximized ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden"
                 )}>
-                  {/* Styled Table Frame */}
-                  <div className="bg-[#FFFCF6] border border-[#E6D2A3] rounded-2xl p-2.5 shadow-sm overflow-hidden relative">
+                  {/* Clean Table Frame */}
+                  <div className="bg-white border border-[#E6E2DA] rounded-2xl p-3 shadow-[0_2px_10px_rgba(28,25,23,0.04)] overflow-hidden relative">
                     {voltaRows.length === 0 ? (
-                      <div className="p-8 flex flex-col items-center justify-center text-center bg-[#F5F0E6] border border-dashed border-[#E6D2A3] rounded-xl text-[#25231F]">
-                        <Clipboard className="text-[#C91F2D] w-8 h-8 mb-2" />
-                        <p className="text-xs text-[#25231F] mb-3 font-bold font-mono">Cole aqui as informações da Rota Volta ou adicione manualmente</p>
+                      <div className="p-8 flex flex-col items-center justify-center text-center bg-[#FAF9F7] border border-dashed border-[#D8D2C7] rounded-xl text-[#1C1917]">
+                        <Clipboard className="text-[#8E101A] w-7 h-7 mb-2 stroke-[1.75]" />
+                        <p className="text-xs text-[#57534E] mb-3 font-medium">Cole aqui as informações da Rota Volta ou adicione manualmente</p>
                         <div className="flex flex-col gap-2.5 w-full max-w-md">
                           <textarea 
                             onPaste={(e) => handlePaste(e, 'volta')}
                             placeholder="Ctrl+V aqui para colar escala..."
-                            className="w-full h-20 bg-white border border-[#E6D2A3] rounded-xl p-3 text-xs font-mono text-[#25231F] font-bold outline-none placeholder-[#7A756D] focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/40 resize-none shadow-inner"
+                            className="w-full h-20 bg-white border border-[#D8D2C7] rounded-xl p-3 text-xs font-normal text-[#1C1917] outline-none placeholder-[#A8A29E] focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 resize-none"
                           />
                           <button 
                             onClick={() => addNewRow('volta')}
-                            className="w-full py-2.5 bg-gradient-to-r from-[#C91F2D] to-[#990c11] hover:brightness-105 text-white rounded-xl text-xs font-mono font-bold uppercase transition-colors cursor-pointer shadow-sm active:scale-[0.98]"
+                            className="w-full py-2.5 bg-[#1C1917] hover:bg-[#292524] text-white rounded-xl text-xs font-medium tracking-wide transition-colors cursor-pointer active:scale-[0.98]"
                           >
                             <Plus size={14} className="inline mr-1" /> Adicionar linha manualmente
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-xl border border-[#E6D2A3]/60 shadow-inner">
-                        <table className="w-full text-left border-collapse font-sans">
+                      <div className="overflow-x-auto rounded-xl border border-[#F3B8B8] bg-white">
+                        <table className="w-full text-left border-collapse tabular-nums">
                           <thead>
-                            <tr className="bg-[#F5F0E6] border-b border-[#E6D2A3] text-[#25231F] text-[11px] uppercase font-mono font-bold tracking-wider h-11">
-                              <th className="px-2 py-2.5 w-8 text-center text-[#C91F2D]">#</th>
-                              <th className="px-2 py-2.5 w-10 text-center text-[#C91F2D]">OK</th>
-                              <th className="px-2 py-2.5 w-28 text-center text-[#25231F]">DATA</th>
-                              <th className="px-2 py-2.5 text-[#25231F]">MOTORISTA</th>
-                              <th className="px-2 py-2.5 w-28 text-center text-[#25231F]">PLACA</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">BAÚ 1</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">BAÚ 2</th>
-                              <th className="px-2 py-2.5 text-center text-[#25231F]">TRECHO</th>
-                              <th className="px-2 py-2.5 w-24 text-center text-[#25231F]">
+                            <tr className="bg-[#FDECEC] border-b border-[#F3B8B8] text-[#8E101A] text-[11px] uppercase font-semibold tracking-[0.06em] h-10">
+                              <th className="px-2 py-2.5 w-8 text-center text-[#8E101A] border-r border-[#F3B8B8]">#</th>
+                              <th className="px-2 py-2.5 w-10 text-center text-[#8E101A] border-r border-[#F3B8B8]">OK</th>
+                              <th className="px-2 py-2.5 w-28 text-center text-[#8E101A] border-r border-[#F3B8B8]">DATA</th>
+                              <th className="px-2 py-2.5 text-[#8E101A] border-r border-[#F3B8B8]">MOTORISTA</th>
+                              <th className="px-2 py-2.5 w-28 text-center text-[#8E101A] border-r border-[#F3B8B8]">PLACA</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#8E101A] border-r border-[#F3B8B8]">BAÚ 1</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#8E101A] border-r border-[#F3B8B8]">BAÚ 2</th>
+                              <th className="px-2 py-2.5 text-center text-[#8E101A] border-r border-[#F3B8B8]">TRECHO</th>
+                              <th className="px-2 py-2.5 w-24 text-center text-[#8E101A] border-r border-[#F3B8B8]">
                                 <div className="flex items-center justify-center gap-1">
                                   <span>ROTAS</span>
                                   <button
@@ -2719,37 +2835,43 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     className={cn(
                                       "p-1 rounded transition-all cursor-pointer border",
                                       copiedRouteKey === 'header-volta'
-                                        ? "bg-[#292820] text-[#D6A84F] border-[#D6A84F]"
-                                        : "bg-transparent text-[#7A756D] border-transparent hover:text-[#25231F] hover:bg-[#E6D2A3]/70 hover:border-[#E6D2A3]"
+                                        ? "bg-[#8E101A] text-white border-[#8E101A]"
+                                        : "bg-transparent text-[#8E101A]/75 border-transparent hover:text-[#8E101A] hover:bg-white/70 hover:border-[#F3B8B8]"
                                     )}
                                     title="Copiar todos os números de rotas da Rota Volta"
                                   >
-                                    {copiedRouteKey === 'header-volta' ? <Check size={11} className="text-[#D6A84F]" /> : <Copy size={11} />}
+                                    {copiedRouteKey === 'header-volta' ? <Check size={11} /> : <Copy size={11} />}
                                   </button>
                                 </div>
                               </th>
-                              <th className="px-2.5 py-2 w-48 text-right text-[#25231F] select-none transition-colors border-l border-[#E6D2A3]/50">
-                                <div className="flex items-center justify-between gap-1 mb-1">
+                              <th className="px-2.5 py-2 w-48 text-right text-[#8E101A] select-none transition-colors border-r border-[#F3B8B8]">
+                                <div className="flex items-center justify-between gap-1">
                                   <span 
                                     onClick={() => sortRowsByValorNf('volta')}
-                                    className="cursor-pointer hover:text-[#C91F2D] flex items-center gap-1 font-mono font-bold text-[10px] uppercase tracking-wider"
+                                    className="cursor-pointer hover:text-[#6A0811] flex items-center gap-1 font-semibold text-[10.5px] uppercase tracking-[0.05em]"
                                     title="Clique para organizar: Valores adicionados no topo, vazios no final"
                                   >
                                     VALOR TOTAL DA NF
-                                    <ArrowDownUp size={11} className="text-[#C91F2D]" />
+                                    <ArrowDownUp size={11} className="text-[#8E101A]" />
                                   </span>
-                                  <span className="text-[9px] font-mono text-[#7A756D] font-normal">(R$)</span>
+                                  <span className="text-[9.5px] text-[#8E101A]/75 font-normal">(R$)</span>
                                 </div>
                               </th>
-                              <th className="px-2 py-2.5 w-12 text-center text-[#25231F]">AÇÕES</th>
+                              <th className="px-2 py-2.5 w-12 text-center text-[#8E101A]">AÇÕES</th>
                             </tr>
                           </thead>
-                          <tbody className="bg-[#FFFCF6] divide-y divide-[#E6D2A3]/30">
+                          <tbody className="bg-white divide-y divide-[#E6E2DA]">
                             {voltaRows.map((row, i) => {
                               const hasValue = !isValorNfEmpty(row.valorNf);
                               return (
-                              <tr key={i} className="text-xs text-[#25231F] group/row font-bold hover:bg-[#F5F0E6]/50 transition-colors">
-                                <td className="p-1.5 text-center text-[#C91F2D] font-mono text-xs w-8">
+                              <tr 
+                                key={i} 
+                                className={cn(
+                                  "text-xs text-[#1C1917] group/row font-medium transition-colors",
+                                  i % 2 === 1 ? "bg-[#FAF9F7] hover:bg-[#F4F2ED]/60" : "bg-white hover:bg-[#FAF9F7]"
+                                )}
+                              >
+                                <td className="p-1.5 text-center text-[#78716C] font-medium text-xs w-8 tabular-nums">
                                   {i + 1}
                                 </td>
                                 <td className="p-1.5 text-center w-10">
@@ -2759,12 +2881,12 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     className={cn(
                                       "w-5 h-5 mx-auto flex items-center justify-center rounded border transition-all cursor-pointer",
                                       row.ok 
-                                        ? "bg-[#C91F2D] border-[#C91F2D] text-white shadow-xs" 
-                                        : "bg-[#F5F0E6] border-[#E6D2A3] text-transparent hover:border-[#C91F2D]"
+                                        ? "bg-[#8E101A] border-[#8E101A] text-white shadow-2xs" 
+                                        : "bg-white border-[#D0C9BD] text-transparent hover:border-[#8E101A]"
                                     )}
                                     title={row.ok ? "Marcar como pendente" : "Marcar como OK"}
                                   >
-                                    <Check size={12} className="stroke-[3]" />
+                                    <Check size={12} className="stroke-[2.5]" />
                                   </button>
                                 </td>
                                 <td className="p-1.5">
@@ -2772,7 +2894,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     type="text"
                                     value={row.dataSaida}
                                     onChange={(e) => updateRowValue(i, 'dataSaida', e.target.value, 'volta')}
-                                    className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs"
+                                    className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs tabular-nums"
                                   />
                                 </td>
                                 <td className="p-1.5 group/cell">
@@ -2781,11 +2903,11 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.motorista}
                                       onChange={(e) => updateRowValue(i, 'motorista', e.target.value, 'volta')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2.5 focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2.5 focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs"
                                     />
                                     <button 
                                       onClick={() => safeCopyText(row.motorista)}
-                                      className="opacity-0 group-hover/cell:opacity-100 p-1.5 bg-[#F5F0E6] hover:bg-white border border-[#E6D2A3] rounded text-[#25231F] transition-all shrink-0 cursor-pointer shadow-xs"
+                                      className="opacity-0 group-hover/cell:opacity-100 p-1.5 bg-white hover:bg-[#FAF9F7] border border-[#D8D2C7] rounded text-[#57534E] hover:text-[#1C1917] transition-all shrink-0 cursor-pointer"
                                       title="Copiar Motorista"
                                     >
                                       <Copy size={12} />
@@ -2797,7 +2919,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     type="text"
                                     value={row.placa}
                                     onChange={(e) => updateRowValue(i, 'placa', e.target.value, 'volta')}
-                                    className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs font-mono"
+                                    className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs tabular-nums tracking-wide"
                                   />
                                 </td>
                                 <td className="p-1.5 text-center">
@@ -2805,7 +2927,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     type="text"
                                     value={row.bau1}
                                     onChange={(e) => updateRowValue(i, 'bau1', e.target.value, 'volta')}
-                                    className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs"
+                                    className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs tabular-nums"
                                   />
                                 </td>
                                 <td className="p-1.5 text-center">
@@ -2813,7 +2935,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     type="text"
                                     value={row.bau2}
                                     onChange={(e) => updateRowValue(i, 'bau2', e.target.value, 'volta')}
-                                    className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs"
+                                    className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs tabular-nums"
                                   />
                                 </td>
                                 <td className="p-1.5 text-center">
@@ -2822,14 +2944,14 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                       type="text"
                                       value={row.trecho}
                                       onChange={(e) => updateRowValue(i, 'trecho', e.target.value, 'volta')}
-                                      className="w-full bg-[#F5F0E6] border border-[#E6D2A3] text-[#25231F] font-extrabold rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#C91F2D] focus:ring-1 focus:ring-[#C91F2D]/30 outline-none transition-all uppercase text-xs"
+                                      className="w-full bg-white hover:bg-[#FAF9F7] border border-[#E6E2DA] text-[#1C1917] font-medium rounded-md py-1.5 px-2 text-center focus:bg-white focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20 outline-none transition-all uppercase text-xs"
                                     />
                                     <button 
                                       onClick={() => {
                                         const inverted = invertRoute(row.trecho);
                                         updateRowValue(i, 'trecho', inverted, 'volta');
                                       }}
-                                      className="opacity-0 group-hover/trecho:opacity-100 p-1.5 bg-[#F5F0E6] text-[#25231F] hover:bg-[#E6D2A3] rounded transition-all shrink-0 cursor-pointer shadow-xs"
+                                      className="opacity-0 group-hover/trecho:opacity-100 p-1.5 bg-white text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF9F7] border border-[#D8D2C7] rounded transition-all shrink-0 cursor-pointer"
                                       title="Inverter Rota"
                                     >
                                       <RefreshCw size={12} />
@@ -2847,23 +2969,23 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                         type="button"
                                         onClick={() => copySingleRouteCode(routeCode, keyId)}
                                         className={cn(
-                                          "group/route relative inline-flex items-center justify-center gap-1 font-extrabold text-xs rounded-md py-1.5 px-2.5 min-w-[58px] text-center transition-all cursor-pointer shadow-xs border select-all",
+                                          "group/route relative inline-flex items-center justify-center gap-1 font-medium text-xs rounded-md py-1.5 px-2.5 min-w-[58px] text-center transition-all cursor-pointer border select-all tabular-nums",
                                           isCopied
-                                            ? "bg-[#292820] text-[#D6A84F] border-[#D6A84F] ring-2 ring-[#D6A84F]/30 scale-105"
-                                            : "bg-[#F5F0E6] border-[#E6D2A3] text-[#25231F] hover:bg-[#E6D2A3] hover:border-[#C49A45] hover:shadow-sm active:scale-95"
+                                            ? "bg-[#1C1917] text-white border-[#1C1917] scale-105"
+                                            : "bg-[#FAF9F7] border-[#D8D2C7] text-[#1C1917] hover:bg-[#FDECEC] hover:border-[#F3B8B8] active:scale-95"
                                         )}
                                         title={isCopied ? "Número da rota copiado!" : `Clique para copiar a rota: ${routeCode}`}
                                       >
-                                        <span className="font-mono tracking-wide">{routeCode}</span>
+                                        <span className="tracking-wide">{routeCode}</span>
                                         {isCopied ? (
-                                          <Check size={12} className="text-[#D6A84F] shrink-0" />
+                                          <Check size={12} className="text-white shrink-0" />
                                         ) : (
-                                          <Copy size={11} className="text-[#7A756D] group-hover/route:text-[#25231F] opacity-60 group-hover/route:opacity-100 transition-opacity shrink-0" />
+                                          <Copy size={11} className="text-[#78716C] group-hover/route:text-[#1C1917] opacity-60 group-hover/route:opacity-100 transition-opacity shrink-0" />
                                         )}
                                       </button>
                                     ) : (
                                       <div 
-                                        className="bg-[#F5F0E6]/70 border border-[#E6D2A3]/60 text-[#7A756D] font-mono font-bold text-xs rounded-md py-1.5 px-2 inline-block min-w-[58px] text-center select-none"
+                                        className="bg-[#FAF9F7] border border-[#E6E2DA] text-[#A8A29E] font-medium text-xs rounded-md py-1.5 px-2 inline-block min-w-[58px] text-center select-none tabular-nums"
                                         title="Código da rota obtido da página de Rotas"
                                       >
                                         ---
@@ -2871,35 +2993,35 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     );
                                   })()}
                                 </td>
-                                <td className="p-1.5 text-right font-extrabold group/cell border-l border-[#E6D2A3]/40">
+                                <td className="p-1.5 text-right font-medium group/cell border-l border-[#E6E2DA]">
                                   <div className="flex items-center justify-end gap-1.5">
                                     {/* Botão de Importação Direta de PDF para esta Linha */}
                                     <button 
                                       type="button"
                                       onClick={() => openPdfModal('volta', i)}
                                       className={cn(
-                                        "px-2 py-1.5 rounded-lg flex items-center gap-1 text-[10px] font-mono font-extrabold transition-all cursor-pointer shrink-0 shadow-xs border",
+                                        "px-2 py-1.5 rounded-lg flex items-center gap-1 text-[10.5px] font-medium transition-all cursor-pointer shrink-0 border",
                                         hasValue 
-                                          ? "bg-[#C91F2D] text-white hover:bg-[#a61723] border-[#C91F2D]" 
-                                          : "bg-[#F5F0E6] text-[#25231F] hover:bg-[#C91F2D] hover:text-white border-[#E6D2A3] hover:border-[#C91F2D]"
+                                          ? "bg-[#1C1917] text-white hover:bg-[#292524] border-[#1C1917]" 
+                                          : "bg-[#FAF9F7] text-[#1C1917] hover:bg-[#F4F2ED] border-[#D8D2C7]"
                                       )}
                                       title="Importar uma ou várias Notas Fiscais (PDF) para esta linha"
                                     >
-                                      <FileText size={11} className={hasValue ? "text-white" : "text-[#7A756D]"} />
+                                      <FileText size={11} className={hasValue ? "text-[#E5C27A]" : "text-[#78716C]"} />
                                       <span>PDF</span>
                                     </button>
 
                                     <button 
                                       type="button"
                                       onClick={() => safeCopyText(row.valorNf)}
-                                      className="p-1.5 text-[#7A756D] hover:text-[#25231F] hover:bg-[#F5F0E6] rounded-md transition-colors shrink-0 cursor-pointer"
+                                      className="p-1.5 text-[#78716C] hover:text-[#1C1917] hover:bg-[#FAF9F7] rounded-md transition-colors shrink-0 cursor-pointer"
                                       title="Copiar Valor"
                                     >
                                       <Copy size={12} />
                                     </button>
 
                                     <div className="relative flex items-center w-full min-w-[110px]">
-                                      <span className="absolute left-2 text-[10px] font-mono font-bold text-[#7A756D] pointer-events-none">R$</span>
+                                      <span className="absolute left-2 text-[10.5px] font-normal text-[#78716C] pointer-events-none">R$</span>
                                       <input 
                                         type="text"
                                         value={row.valorNf}
@@ -2912,10 +3034,10 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                         onFocus={(e) => e.target.select()}
                                         placeholder="0,00"
                                         className={cn(
-                                          "w-full rounded-md py-1.5 pl-6 pr-2 text-right outline-none transition-all text-xs font-mono font-extrabold border border-[#E6D2A3]",
+                                          "w-full rounded-md py-1.5 pl-6 pr-2 text-right outline-none transition-all text-xs font-medium border tabular-nums",
                                           hasValue 
-                                            ? "bg-white text-[#25231F] border-[#C91F2D]/50 shadow-xs focus:ring-1 focus:ring-[#C91F2D]" 
-                                            : "bg-[#F5F0E6] text-stone-500 placeholder-stone-400 focus:bg-white focus:border-[#C91F2D] focus:text-[#25231F]"
+                                            ? "bg-white text-[#1C1917] border-[#D0C9BD] focus:border-[#8E101A]/60 focus:ring-1 focus:ring-[#8E101A]/20" 
+                                            : "bg-[#FAF9F7] border-[#E6E2DA] text-[#78716C] placeholder-[#A8A29E] focus:bg-white focus:border-[#8E101A]/60 focus:text-[#1C1917]"
                                         )}
                                       />
                                     </div>
@@ -2929,7 +3051,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                         disabled={i === 0}
                                         className={cn(
                                           "p-0.5 rounded transition-colors cursor-pointer",
-                                          i === 0 ? "text-stone-300 cursor-not-allowed" : "text-[#292820] hover:text-[#C49A45]"
+                                          i === 0 ? "text-stone-300 cursor-not-allowed" : "text-[#57534E] hover:text-[#1C1917]"
                                         )}
                                         title="Mover para cima"
                                       >
@@ -2940,7 +3062,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                         disabled={i === voltaRows.length - 1}
                                         className={cn(
                                           "p-0.5 rounded transition-colors cursor-pointer",
-                                          i === voltaRows.length - 1 ? "text-stone-300 cursor-not-allowed" : "text-[#292820] hover:text-[#C49A45]"
+                                          i === voltaRows.length - 1 ? "text-stone-300 cursor-not-allowed" : "text-[#57534E] hover:text-[#1C1917]"
                                         )}
                                         title="Mover para baixo"
                                       >
@@ -2949,7 +3071,7 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                                     </div>
                                     <button 
                                       onClick={() => saveVolta(voltaRows.filter((_, idx) => idx !== i), true)} 
-                                      className="p-1.5 text-[#C91F2D] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                      className="p-1.5 text-[#B91C1C] hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                                       title="Remover Linha"
                                     >
                                       <Trash2 size={15} />
@@ -4266,18 +4388,18 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                   {
                     id: 'ida' as const,
                     title: 'ROTA IDA',
-                    tag: 'PRETO & DOURADO / VIP',
-                    tagClass: 'bg-[#0A0D10] text-[#E5B84B] border-[#C49A45]/50',
+                    tag: 'CLEAN · 3 CORAÇÕES',
+                    tagClass: 'bg-white text-[#1C1917] border-[#D8D2C7]',
                     icon: TrendingUp,
-                    iconColor: 'text-[#0A0D10]'
+                    iconColor: 'text-[#1C1917]'
                   },
                   {
                     id: 'volta' as const,
                     title: 'ROTA VOLTA',
-                    tag: 'VERMELHA',
-                    tagClass: 'bg-[#A80C14] text-white border-[#7F090F]',
+                    tag: 'CLEAN · ROSA SUAVE',
+                    tagClass: 'bg-[#FDECEC] text-[#8E101A] border-[#F3B8B8]',
                     icon: Download,
-                    iconColor: 'text-[#A80C14]'
+                    iconColor: 'text-[#8E101A]'
                   },
                   {
                     id: 'nordeste' as const,
@@ -4318,12 +4440,22 @@ export default function SMCreator({ view = 'generator', onBack }: SMCreatorProps
                         )}>
                           {isChecked && <Check size={13} className="stroke-[3]" />}
                         </div>
-                        <IconComponent size={16} className={opt.iconColor} />
+                        {opt.id === 'ida' || opt.id === 'volta' ? (
+                          <img
+                            src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                            alt="3 Corações"
+                            referrerPolicy="no-referrer"
+                            className="w-7 h-7 object-contain shrink-0"
+                            style={{ imageRendering: '-webkit-optimize-contrast' }}
+                          />
+                        ) : (
+                          <IconComponent size={16} className={opt.iconColor} />
+                        )}
                         <div>
-                          <span className="text-xs font-mono font-black text-[#25231F] block">
+                          <span className={cn("text-xs text-[#25231F] block", opt.id === 'ida' || opt.id === 'volta' ? "font-sans font-semibold" : "font-mono font-black")}>
                             {opt.title}
                           </span>
-                          <span className={cn("text-[9px] font-mono font-bold px-2 py-0.5 rounded border inline-block mt-0.5", opt.tagClass)}>
+                          <span className={cn("text-[9px] px-2 py-0.5 rounded border inline-block mt-0.5", opt.id === 'ida' || opt.id === 'volta' ? "font-sans font-medium" : "font-mono font-bold", opt.tagClass)}>
                             {opt.tag}
                           </span>
                         </div>

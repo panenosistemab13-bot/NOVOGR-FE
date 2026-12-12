@@ -1067,15 +1067,17 @@ export default function Controle({ onBack }: ControleProps) {
   const [isColumnConfigOpen, setIsColumnConfigOpen] = useState(false);
 
   const EMAIL_TEMPLATE_KEY = "pre_alerta_email_template";
-  const [emailTemplate, setEmailTemplate] = useState<"grafite" | "carmim" | "clean">(() => {
+  const [emailTemplate, setEmailTemplate] = useState<"grafite" | "carmim" | "clean" | "clean_carmim">(() => {
     try {
       const saved = localStorage.getItem(EMAIL_TEMPLATE_KEY);
-      if (saved === "grafite" || saved === "carmim" || saved === "clean") return saved;
+      if (saved === "grafite" || saved === "carmim" || saved === "clean" || saved === "clean_carmim") return saved;
     } catch {
       // ignore storage errors
     }
     return "grafite";
   });
+
+  const isCleanLayout = emailTemplate === "clean" || emailTemplate === "clean_carmim";
 
   useEffect(() => {
     try {
@@ -2589,7 +2591,7 @@ export default function Controle({ onBack }: ControleProps) {
     };
 
     const nfCombined = `${nfInicio.replace(/-/g, "") || "---"}${numCarretas === 2 && isca2 !== "SEM ISCA" && nfFim ? ` / ${nfFim.replace(/-/g, "")}` : ""}`;
-    const cleanScale = emailTemplate === "clean";
+    const cleanScale = emailTemplate === "clean" || emailTemplate === "clean_carmim";
     const offlineAlertRowHtml = !pastePlanilha.trim()
       ? `<tr><td valign="top" style="width:14px;padding:3px 6px 3px 0;color:#C91F2D;font-weight:${cleanScale ? "500" : "900"};">•</td><td style="padding:3px 10px;color:#C91F2D;font-weight:${cleanScale ? "500" : "800"};background:#FCEBEC;border:1px solid #F3BFC4;border-radius:999px;font-size:10.5px;">O SITE DAS ISCAS ESTÁ TEMPORARIAMENTE FORA DO AR.</td></tr>`
       : "";
@@ -2891,9 +2893,20 @@ export default function Controle({ onBack }: ControleProps) {
       </div>
     `;
 
-    const renderCleanMiniCardsHtml = (code: string, addr: string, dt: string, bat: string, hasBottomBorder: boolean = false) => {
+    const renderCleanMiniCardsHtml = (
+      code: string,
+      addr: string,
+      dt: string,
+      bat: string,
+      hasBottomBorder: boolean = false,
+      carmimColors: boolean = false,
+      rowBg: string = "#FFFFFF"
+    ) => {
       const addrResolved = addr || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
       const isOffline = addrResolved.includes("temporariamente fora do ar");
+      const borderCol = carmimColors ? "#BAC4D0" : "#D0C9BD";
+      const labelCol = carmimColors ? "#57534E" : "#57534E";
+      const iscaCol = carmimColors ? "#D92332" : "#B91C1C";
       const labelMap: Record<string, string> = {
         isca: "PLACA / CÓDIGO DE VENDA",
         endereco: "ENDEREÇO APROXIMADO DA POSIÇÃO",
@@ -2901,24 +2914,24 @@ export default function Controle({ onBack }: ControleProps) {
         bateria: "BATERIA ISCA - RF",
       };
       const valMap: Record<string, string> = {
-        isca: `<span style="color:#B91C1C;font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:0.25px;">${code}</span>`,
-        endereco: `<span style="color:${!pastePlanilha.trim() && !addr ? "#B91C1C" : "#0F172A"};font-weight:400;font-size:10px;text-transform:uppercase;line-height:1.35;letter-spacing:0.15px;">${addrResolved}</span>`,
+        isca: `<span style="color:${iscaCol};font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:0.25px;">${code}</span>`,
+        endereco: `<span style="color:${!pastePlanilha.trim() && !addr ? iscaCol : "#0F172A"};font-weight:400;font-size:10px;text-transform:uppercase;line-height:1.35;letter-spacing:0.15px;">${addrResolved}</span>`,
         data: `<span style="color:#0F172A;font-weight:400;font-size:10px;letter-spacing:0.15px;">${dt}</span>`,
         bateria: isOffline
           ? ""
           : `<span style="color:#16A34A;font-weight:500;font-size:10px;margin-right:4px;">${bat || "100%"}</span><span style="display:inline-block;width:16px;height:8.5px;border:1.2px solid #16A34A;border-radius:2px;padding:1px;vertical-align:middle;"><span style="display:block;width:${Math.min(100, parseInt(bat) || 100)}%;height:100%;background-color:#16A34A;"></span></span>`,
       };
       return `
-        <tr style="background-color:#FFFFFF;">
+        <tr style="background-color:${rowBg};">
           ${table2ColumnOrder
             .map((k, idx) => {
               const w = table2ColumnWidths[k] || TABLE2_COLS[k]?.defaultWidth || 25;
-              const borderLeft = idx === 0 ? "" : "border-left:1px solid #D0C9BD;";
-              const borderRight = idx === table2ColumnOrder.length - 1 ? "" : "border-right:1px solid #D0C9BD;";
-              const borderBottom = hasBottomBorder ? "border-bottom:1px solid #D0C9BD;" : "";
+              const borderLeft = idx === 0 ? "" : `border-left:1px solid ${borderCol};`;
+              const borderRight = idx === table2ColumnOrder.length - 1 ? "" : `border-right:1px solid ${borderCol};`;
+              const borderBottom = hasBottomBorder ? `border-bottom:1px solid ${borderCol};` : "";
               return `
-                <td style="width:${w}%;padding:9px 8px;${borderLeft}${borderRight}${borderBottom}background-color:#FFFFFF;vertical-align:middle;text-align:center;">
-                  <div style="font-size:8px;font-weight:700;color:#57534E;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">${labelMap[k] || k}</div>
+                <td style="width:${w}%;padding:9px 8px;${borderLeft}${borderRight}${borderBottom}background-color:${rowBg};vertical-align:middle;text-align:center;">
+                  <div style="font-size:8px;font-weight:700;color:${labelCol};text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">${labelMap[k] || k}</div>
                   <div style="line-height:1.25;">${valMap[k] || ""}</div>
                 </td>
               `;
@@ -2938,8 +2951,8 @@ export default function Controle({ onBack }: ControleProps) {
             <td width="100%" valign="middle" align="center" style="width:100%;padding:10px 14px;background-color:#FFFFFF;color:#1C1917;text-align:center;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:collapse;">
                 <tr>
-                  <td valign="middle" style="padding-right:14px;">
-                    <img src="${getEmbarqueImgSrc("/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png")}" alt="3 Corações" style="height:42px;width:auto;max-width:100%;object-fit:contain;display:block;">
+                  <td valign="middle" style="padding-right:16px;">
+                    <img src="${getEmbarqueImgSrc("/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png")}" alt="3 Corações" width="68" height="68" style="width:68px;height:68px;max-width:none;object-fit:contain;display:block;image-rendering:-webkit-optimize-contrast;">
                   </td>
                   <td valign="middle" style="text-align:center;">
                     <div style="font-size:12.5px;line-height:1.25;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#B91C1C;text-align:center;">
@@ -3002,6 +3015,89 @@ export default function Controle({ onBack }: ControleProps) {
             </tr>
             ${numCarretas === 2 && !!isca2DisplayCode ? renderCleanMiniCardsHtml(isca2DisplayCode, isca2Endereco, isca2Data, isca2Bateria, true) : ""}
             ${renderCleanMiniCardsHtml(isca1DisplayCode, isca1Endereco, isca1Data, isca1Bateria, false)}
+          </table>
+        </div>
+
+        ${esquemaHtmlBlock}
+      </div>
+    `;
+
+    const htmlEmailCleanCarmim = `
+      <div style="font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; background-color: #FAF7F0; padding: 12px 14px; color: #1A1D20; width: 100%; max-width: 940px; box-sizing: border-box; margin: 0 auto; text-align: left; border-radius: 10px; border: 1.5px solid #C5A059;">
+        <p style="font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-weight: 500; color: #1A1D20; font-size: 12.5px; margin: 0 0 8px;">${saudacao || "Boa noite,"}</p>
+
+        <!-- CLEAN CARMIM & DOURADO: FAIXA ALERTA CARMIM COM LOGOTIPO 3 CORAÇÕES -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 10px;border:1.5px solid #C5A059;border-radius:9px;overflow:hidden;background:#830E18;font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;">
+          <tr>
+            <td width="100%" valign="middle" align="center" style="width:100%;padding:10px 14px;background-color:#830E18;background-image:linear-gradient(135deg,#A31521 0%,#830E18 55%,#5C070F 100%);color:#FFFFFF;text-align:center;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;border-collapse:collapse;">
+                <tr>
+                  <td valign="middle" style="padding-right:16px;">
+                    <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:9px;padding:4px;display:inline-block;">
+                      <img src="${getEmbarqueImgSrc("/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png")}" alt="3 Corações" width="68" height="68" style="width:68px;height:68px;max-width:none;object-fit:contain;display:block;image-rendering:-webkit-optimize-contrast;">
+                    </div>
+                  </td>
+                  <td valign="middle" style="text-align:center;">
+                    <div style="font-size:12.5px;line-height:1.25;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#FFFFFF;text-align:center;">
+                      ${(alertaResgate || "FAVOR SE ATENTAR AO RESGATE!").replace(/\n/g, "<br>")}
+                    </div>
+                    <div style="font-size:10.5px;line-height:1.35;font-weight:400;margin-top:3px;color:#F7F3EB;text-align:center;">
+                      ${instrucao1 || "Favor, acusar o recebimento do pré-alerta;"}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- CLEAN CARMIM & DOURADO: TABELA RESUMO UNIFICADA (NF, TRANSPORTADORA E ROTA) -->
+        <div style="border:1.5px solid #C5A059;border-radius:9px;overflow:hidden;margin-bottom:10px;background-color:#830E18;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#830E18;background:linear-gradient(90deg,#740A13 0%,#9E1420 50%,#6A0811 100%);">
+            <tr>
+              <td style="width:33%;padding:10px 8px;border-right:1px solid rgba(255,255,255,0.22);vertical-align:middle;text-align:center;">
+                <div style="font-size:8px;font-weight:700;color:#F3D37A;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">NÚMERO DA NF</div>
+                <div style="font-size:11px;font-weight:500;color:#FFFFFF;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${nfCombined}</div>
+              </td>
+              <td style="width:34%;padding:10px 8px;border-right:1px solid rgba(255,255,255,0.22);vertical-align:middle;text-align:center;">
+                <div style="font-size:8px;font-weight:700;color:#F3D37A;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">TRANSPORTADORA</div>
+                <div style="font-size:11px;font-weight:500;color:#FFFFFF;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${transportadora || "---"}</div>
+              </td>
+              <td style="width:33%;padding:10px 8px;vertical-align:middle;text-align:center;">
+                <div style="font-size:8px;font-weight:700;color:#F3D37A;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">ROTA</div>
+                <div style="font-size:11px;font-weight:500;color:#FFFFFF;text-transform:uppercase;letter-spacing:0.25px;line-height:1.25;">${rota1 || "---"}</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- CLEAN CARMIM & DOURADO: TABELA 1 -->
+        <div style="border:1.5px solid #C5A059;border-radius:9px;overflow:hidden;margin-bottom:10px;background-color:#FFFFFF;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
+            ${renderDynamicTable1RowsHtml("linear-gradient(180deg, #212428 0%, #141618 100%)", "#FFFFFF", "#4A505A", "#BAC4D0", "#FAF6EE", "#D92332", true)}
+          </table>
+        </div>
+
+        <!-- CLEAN CARMIM & DOURADO: PARAMETRIZAÇÃO DAS ISCAS -->
+        <div style="border:1.5px solid #C5A059;border-radius:9px;overflow:hidden;margin-bottom:9px;background-color:#FFFFFF;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0;background-color:#FFFFFF;">
+            <tr>
+              <td colspan="${table2ColumnOrder.length}" style="padding:7px 11px;border-bottom:1px solid #141618;background-color:#830E18;background:linear-gradient(90deg,#740A13 0%,#9E1420 50%,#6A0811 100%);">
+                <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="width:22px;vertical-align:middle;">
+                      <div style="width:19px;height:19px;border-radius:50%;background:#1A1D20;border:1px solid #E5C27A;color:#F3D37A;text-align:center;line-height:17px;font-size:10px;font-weight:500;">◎</div>
+                    </td>
+                    <td style="padding:0 8px;white-space:nowrap;font-size:9.5px;font-weight:700;color:#FFFFFF;text-transform:uppercase;letter-spacing:0.6px;vertical-align:middle;">PARAMETRIZAÇÃO DAS ISCAS</td>
+                    <td style="width:100%;vertical-align:middle;">
+                      <div style="height:1.5px;background:#D4AF37;width:100%;opacity:0.7;"></div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            ${numCarretas === 2 && !!isca2DisplayCode ? renderCleanMiniCardsHtml(isca2DisplayCode, isca2Endereco, isca2Data, isca2Bateria, true, true, "#FAF6EE") : ""}
+            ${renderCleanMiniCardsHtml(isca1DisplayCode, isca1Endereco, isca1Data, isca1Bateria, false, true, "#FFFFFF")}
           </table>
         </div>
 
@@ -3138,7 +3234,9 @@ export default function Controle({ onBack }: ControleProps) {
         ? htmlEmailCarmim
         : emailTemplate === "clean"
           ? htmlEmailClean
-          : htmlEmailGrafite;
+          : emailTemplate === "clean_carmim"
+            ? htmlEmailCleanCarmim
+            : htmlEmailGrafite;
 
     const htmlEmail = `
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" align="center" style="width: 100%; border-collapse: collapse; margin: 0 auto; padding: 0;">
@@ -3208,7 +3306,7 @@ Embarque: ${
     : "PALETIZADO (PADRÃO)"
 }
 ${
-  isDescartavel || emailTemplate === "clean"
+  isDescartavel || isCleanLayout
     ? ""
     : `
 -----------------------------------------------------------------------------------------------------------------
@@ -4484,6 +4582,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       { id: "grafite", label: "Grafite & Dourado", dot: "bg-[#1C1F24] border-[#D4AF37]" },
                       { id: "carmim", label: "Carmim & Dourado", dot: "bg-[#8E101A] border-[#D4AF37]" },
                       { id: "clean", label: "Clean Branco", dot: "bg-white border-[#C5A059]" },
+                      { id: "clean_carmim", label: "Clean Carmim & Dourado", dot: "bg-[#8E101A] border-[#D4AF37]" },
                     ] as const
                   ).map((tpl) => {
                     const active = emailTemplate === tpl.id;
@@ -4495,7 +4594,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                         className={cn(
                           "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer select-none active:scale-95",
                           active
-                            ? tpl.id === "carmim"
+                            ? tpl.id === "carmim" || tpl.id === "clean_carmim"
                               ? "bg-[#8E101A] text-white shadow-xs ring-1 ring-[#D4AF37]"
                               : tpl.id === "clean"
                                 ? "bg-white text-[#1C1917] shadow-xs ring-1 ring-[#C5A059]"
@@ -4513,7 +4612,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
 
               <div className="w-full min-w-full font-sans text-xs text-[#1A1D20] box-border">
                 {/* 1. Greeting Output */}
-                <div className={cn("mb-3.5 font-sans text-sm ml-0 pl-0", emailTemplate === "clean" ? "text-[#1C1917] font-medium" : "text-[#1A1D20] font-black")}>
+                <div className={cn("mb-3.5 font-sans text-sm ml-0 pl-0", emailTemplate === "clean" ? "text-[#1C1917] font-medium" : emailTemplate === "clean_carmim" ? "text-[#1A1D20] font-medium" : "text-[#1A1D20] font-black")}>
                   {saudacao}
                 </div>
 
@@ -4522,46 +4621,62 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   "mb-4 w-full overflow-hidden rounded-2xl grid relative",
                   emailTemplate === "clean"
                     ? "grid-cols-1 border border-[#E6E2DA] shadow-xs bg-white"
-                    : emailTemplate !== "grafite"
-                      ? "grid-cols-1 md:grid-cols-[minmax(0,0.88fr)_minmax(0,1.62fr)] border border-[#C5A059] shadow-[0_8px_22px_rgba(92,15,24,0.14)] bg-[#F7F3EB]"
-                      : "grid-cols-1 md:grid-cols-[minmax(0,0.88fr)_minmax(0,1.62fr)] border border-[#C5A059] shadow-[0_7px_20px_rgba(45,32,20,0.10)] bg-[#FFF9ED]"
+                    : emailTemplate === "clean_carmim"
+                      ? "grid-cols-1 border border-[#C5A059] shadow-[0_8px_22px_rgba(92,15,24,0.14)] bg-[#830E18]"
+                      : emailTemplate !== "grafite"
+                        ? "grid-cols-1 md:grid-cols-[minmax(0,0.88fr)_minmax(0,1.62fr)] border border-[#C5A059] shadow-[0_8px_22px_rgba(92,15,24,0.14)] bg-[#F7F3EB]"
+                        : "grid-cols-1 md:grid-cols-[minmax(0,0.88fr)_minmax(0,1.62fr)] border border-[#C5A059] shadow-[0_7px_20px_rgba(45,32,20,0.10)] bg-[#FFF9ED]"
                 )}>
                   <div className={cn(
                     "px-4 sm:px-5 flex items-center relative",
                     emailTemplate === "clean"
                       ? "min-h-[66px] py-3 bg-white text-[#1C1917]"
-                      : cn(
-                          "min-h-[96px] py-4 border-b md:border-b-0",
-                          emailTemplate !== "grafite" ? "md:border-r-[3px] border-[#D4AF37]" : "md:border-r-2 border-[#D4AF37]",
-                          isGreenOrigem
-                            ? "bg-gradient-to-br from-emerald-700 to-emerald-900 text-white"
-                            : isPurpleOrigem
-                              ? "bg-gradient-to-br from-purple-700 to-purple-950 text-white"
-                              : isCuiabaOrigem
-                                ? "bg-gradient-to-br from-amber-400 to-amber-600 text-[#211C19]"
-                                : emailTemplate !== "grafite"
-                                  ? "bg-[linear-gradient(135deg,#A31521_0%,#830E18_55%,#5C070F_100%)] text-white"
-                                  : "bg-gradient-to-br from-[#C91F2D] via-[#A81824] to-[#74101A] text-white"
-                        )
+                      : emailTemplate === "clean_carmim"
+                        ? "min-h-[66px] py-3 bg-[linear-gradient(135deg,#A31521_0%,#830E18_55%,#5C070F_100%)] text-white"
+                        : cn(
+                            "min-h-[96px] py-4 border-b md:border-b-0",
+                            emailTemplate !== "grafite" ? "md:border-r-[3px] border-[#D4AF37]" : "md:border-r-2 border-[#D4AF37]",
+                            isGreenOrigem
+                              ? "bg-gradient-to-br from-emerald-700 to-emerald-900 text-white"
+                              : isPurpleOrigem
+                                ? "bg-gradient-to-br from-purple-700 to-purple-950 text-white"
+                                : isCuiabaOrigem
+                                  ? "bg-gradient-to-br from-amber-400 to-amber-600 text-[#211C19]"
+                                  : emailTemplate !== "grafite"
+                                    ? "bg-[linear-gradient(135deg,#A31521_0%,#830E18_55%,#5C070F_100%)] text-white"
+                                    : "bg-gradient-to-br from-[#C91F2D] via-[#A81824] to-[#74101A] text-white"
+                          )
                   )}>
                     {emailTemplate === "carmim" && (
                       <div className="hidden md:block absolute -right-2 top-0 bottom-0 w-3.5 bg-gradient-to-b from-[#F1CF6D] via-[#D4AF37] to-[#9B731A] -skew-x-12 pointer-events-none" />
                     )}
-                    {emailTemplate === "clean" ? (
+                    {isCleanLayout ? (
                       <div className="flex items-center justify-center w-full relative z-10 py-0.5">
-                        <div className="flex items-center gap-4 max-w-full">
-                          <img
-                            src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
-                            alt="3 Corações"
-                            className="h-[46px] w-auto shrink-0 object-contain block select-none pointer-events-none"
-                          />
+                        <div className="flex items-center gap-5 max-w-full">
+                          <div className={cn(
+                            "shrink-0",
+                            emailTemplate === "clean_carmim" && "bg-white border border-[#D4AF37] rounded-xl p-1 shadow-xs"
+                          )}>
+                            <img
+                              src="/assets/aistudio/Logo_grupo_3_cora__es_4974b88f.png"
+                              alt="3 Corações"
+                              width={68}
+                              height={68}
+                              className="w-[68px] h-[68px] shrink-0 object-contain block select-none pointer-events-none [image-rendering:-webkit-optimize-contrast]"
+                            />
+                          </div>
                           <div className="flex flex-col items-center min-w-0 text-center">
                             {alertaResgate.includes("\n") ? (
                               <textarea
                                 rows={2}
                                 value={alertaResgate}
                                 onChange={(e) => setAlertaResgate(e.target.value)}
-                                className="w-full text-center resize-none bg-transparent border-none outline-none text-[13.5px] sm:text-[15.5px] leading-snug uppercase tracking-[0.04em] font-semibold text-[#B91C1C] placeholder:text-[#78716C] hover:bg-[#FAF7F0] focus:bg-white rounded px-1"
+                                className={cn(
+                                  "w-full text-center resize-none bg-transparent border-none outline-none text-[13.5px] sm:text-[15.5px] leading-snug uppercase tracking-[0.04em] font-semibold rounded px-1",
+                                  emailTemplate === "clean_carmim"
+                                    ? "text-white placeholder:text-white/70 hover:bg-white/10 focus:bg-white/15"
+                                    : "text-[#B91C1C] placeholder:text-[#78716C] hover:bg-[#FAF7F0] focus:bg-white"
+                                )}
                                 placeholder="FAVOR SE ATENTAR AO RESGATE!"
                               />
                             ) : (
@@ -4570,7 +4685,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 value={alertaResgate}
                                 onChange={(e) => setAlertaResgate(e.target.value)}
                                 size={Math.max(24, (alertaResgate || "FAVOR SE ATENTAR AO RESGATE!").length + 1)}
-                                className="max-w-full text-center bg-transparent border-none outline-none text-[13.5px] sm:text-[15.5px] leading-snug uppercase tracking-[0.04em] font-semibold text-[#B91C1C] placeholder:text-[#78716C] hover:bg-[#FAF7F0] focus:bg-white rounded px-1"
+                                className={cn(
+                                  "max-w-full text-center bg-transparent border-none outline-none text-[13.5px] sm:text-[15.5px] leading-snug uppercase tracking-[0.04em] font-semibold rounded px-1",
+                                  emailTemplate === "clean_carmim"
+                                    ? "text-white placeholder:text-white/70 hover:bg-white/10 focus:bg-white/15"
+                                    : "text-[#B91C1C] placeholder:text-[#78716C] hover:bg-[#FAF7F0] focus:bg-white"
+                                )}
                                 placeholder="FAVOR SE ATENTAR AO RESGATE!"
                               />
                             )}
@@ -4579,7 +4699,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                               value={instrucao1}
                               onChange={(e) => setInstrucao1(e.target.value)}
                               size={Math.max(34, (instrucao1 || "Favor, acusar o recebimento do pré-alerta;").length + 2)}
-                              className="max-w-full text-center bg-transparent border-none outline-none text-[11.5px] sm:text-[12.5px] font-normal text-[#57534E] placeholder:text-[#78716C] rounded px-1 py-0.5 mt-0.5 hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                              className={cn(
+                                "max-w-full text-center bg-transparent border-none outline-none text-[11.5px] sm:text-[12.5px] font-normal rounded px-1 py-0.5 mt-0.5",
+                                emailTemplate === "clean_carmim"
+                                  ? "text-[#F7F3EB] placeholder:text-white/70 hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-[#D4AF37]"
+                                  : "text-[#57534E] placeholder:text-[#78716C] hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                              )}
                               placeholder="Favor, acusar o recebimento do pré-alerta;"
                             />
                           </div>
@@ -4613,7 +4738,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                     )}
                   </div>
 
-                  {emailTemplate !== "clean" && (
+                  {!isCleanLayout && (
                     <div className={cn(
                       "px-4 py-3 sm:px-5 sm:py-4 flex flex-col justify-center min-w-0",
                       emailTemplate !== "grafite"
@@ -4669,7 +4794,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                 <div
                   className={cn(
                     "flex items-center justify-end gap-2 mb-3 flex-wrap",
-                    emailTemplate === "clean"
+                    isCleanLayout
                       ? ""
                       : emailTemplate === "carmim"
                         ? "px-0.5"
@@ -4692,12 +4817,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                           "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3.5 py-1.5 transition-all cursor-pointer select-none active:scale-95",
                           emailTemplate === "clean"
                             ? "bg-[#8E101A] hover:bg-[#730C14] text-white rounded-xl shadow-xs"
-                            : emailTemplate === "carmim"
+                            : emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                               ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] hover:to-[#E7D4A3] text-[#1A1D20] rounded-full border border-[#C5A059] shadow-xs"
                               : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] rounded-xl border border-[#C5A059] shadow-xs"
                         )}
                       >
-                        <Plus size={12} className={cn("stroke-[3]", emailTemplate === "clean" ? "text-white" : emailTemplate === "carmim" ? "text-[#8E101A]" : "text-emerald-700")} /> Adicionar Segunda Carreta
+                        <Plus size={12} className={cn("stroke-[3]", emailTemplate === "clean" ? "text-white" : emailTemplate === "carmim" || emailTemplate === "clean_carmim" ? "text-[#8E101A]" : "text-emerald-700")} /> Adicionar Segunda Carreta
                       </button>
                     ) : (
                       <>
@@ -4711,7 +4836,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             }}
                             className={cn(
                               "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
-                              emailTemplate === "carmim"
+                              emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                                 ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] text-[#1A1D20] border border-[#C5A059] rounded-full"
                                 : "bg-[#FAF7F0] hover:bg-white text-[#1A1D20] border border-[#C5A059] rounded-xl"
                             )}
@@ -4733,7 +4858,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             }}
                             className={cn(
                               "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
-                              emailTemplate === "carmim"
+                              emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                                 ? "bg-gradient-to-b from-[#FFFDF7] to-[#EFE1BD] text-[#C91F2D] border border-[#C5A059] rounded-full"
                                 : "bg-[#FAF7F0] hover:bg-white text-[#C91F2D] border border-[#C5A059] rounded-xl"
                             )}
@@ -4750,7 +4875,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                           }}
                           className={cn(
                             "flex items-center gap-1.5 font-black uppercase text-[9.5px] tracking-wider px-3 py-1.5 shadow-xs transition-all cursor-pointer select-none active:scale-95",
-                            emailTemplate === "carmim"
+                            emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                               ? "bg-gradient-to-b from-white to-[#F4ECD9] text-[#665F54] border border-[#C5A059] rounded-full"
                               : "bg-[#FAF7F0] hover:bg-white text-[#77736B] border border-[#C5A059] rounded-xl"
                           )}
@@ -4762,10 +4887,15 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   </div>
                 </div>
 
-                {/* CLEAN BRANCO: TABELA RESUMO NO PADRÃO DAS COLUNAS MOTORISTA E CAVALO */}
-                {emailTemplate === "clean" && (
+                {/* CLEAN BRANCO / CLEAN CARMIM & DOURADO: TABELA RESUMO UNIFICADA */}
+                {isCleanLayout && (
                   <div
-                    className="w-full rounded-2xl overflow-hidden tabular-nums mb-4 bg-white border border-[#E6E2DA] shadow-xs"
+                    className={cn(
+                      "w-full rounded-2xl overflow-hidden tabular-nums mb-4",
+                      emailTemplate === "clean_carmim"
+                        ? "bg-[#830E18] border border-[#C5A059] shadow-[0_8px_24px_rgba(92,15,24,0.14)]"
+                        : "bg-white border border-[#E6E2DA] shadow-xs"
+                    )}
                     style={{
                       fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                       WebkitFontSmoothing: 'antialiased',
@@ -4773,13 +4903,16 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       textRendering: 'geometricPrecision'
                     }}
                   >
-                    <table className="w-full border-collapse text-[12.5px] text-[#0F172A] table-fixed tabular-nums">
+                    <table className="w-full border-collapse text-[12.5px] table-fixed tabular-nums">
                       <tbody>
-                        <tr className="text-center bg-white h-[76px]">
-                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle" style={{ width: "33%" }}>
+                        <tr
+                          className={cn("text-center h-[76px]", emailTemplate === "clean_carmim" ? "text-white" : "bg-white text-[#0F172A]")}
+                          style={emailTemplate === "clean_carmim" ? { background: "linear-gradient(90deg, #740A13 0%, #9E1420 50%, #6A0811 100%)" } : undefined}
+                        >
+                          <td className={cn("border-r px-3 py-2.5 align-middle", emailTemplate === "clean_carmim" ? "border-white/20" : "border-[#D8D2C7] bg-white")} style={{ width: "33%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
-                              <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
-                                <FileText size={12} className="text-[#B8860B] shrink-0" />
+                              <span className={cn("flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] select-none", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#57534E]")}>
+                                <FileText size={12} className={cn("shrink-0", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#B8860B]")} />
                                 <span>NÚMERO DA NF</span>
                               </span>
                               <div className="flex items-center justify-center gap-1.5 w-full">
@@ -4789,7 +4922,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   onChange={(e) => setNfInicio(e.target.value.replace(/-/g, ""))}
                                   spellCheck={false}
                                   autoCorrect="off"
-                                  className="w-full text-center font-medium uppercase bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-1.5 py-0.5 text-[13.5px] text-[#0F172A] transition-all duration-150 tracking-[0.03em] tabular-nums"
+                                  className={cn(
+                                    "w-full text-center font-medium uppercase bg-transparent border-none outline-none rounded px-1.5 py-0.5 text-[13.5px] transition-all duration-150 tracking-[0.03em] tabular-nums",
+                                    emailTemplate === "clean_carmim"
+                                      ? "text-white placeholder:text-white/60 hover:bg-white/10 focus:bg-[#2C0508] focus:ring-1 focus:ring-[#D4AF37]"
+                                      : "text-[#0F172A] hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                                  )}
                                   placeholder="3004567"
                                 />
                                 {numCarretas === 2 && isca2 !== "SEM ISCA" && (
@@ -4799,40 +4937,50 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                     onChange={(e) => setNfFim(e.target.value.replace(/-/g, ""))}
                                     spellCheck={false}
                                     autoCorrect="off"
-                                    className="w-full text-center font-medium uppercase bg-transparent border-l border-[#D8D2C7] pl-1.5 outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded-r px-1.5 py-0.5 text-[13.5px] text-[#0F172A] transition-all duration-150 tracking-[0.03em] tabular-nums"
+                                    className={cn(
+                                      "w-full text-center font-medium uppercase bg-transparent border-l pl-1.5 outline-none rounded-r px-1.5 py-0.5 text-[13.5px] transition-all duration-150 tracking-[0.03em] tabular-nums",
+                                      emailTemplate === "clean_carmim"
+                                        ? "border-white/25 text-white placeholder:text-white/60 hover:bg-white/10 focus:bg-[#2C0508] focus:ring-1 focus:ring-[#D4AF37]"
+                                        : "border-[#D8D2C7] text-[#0F172A] hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                                    )}
                                     placeholder="3004566"
                                   />
                                 )}
                               </div>
                             </div>
                           </td>
-                          <td className="border-r border-[#D8D2C7] px-3 py-2.5 bg-white align-middle relative" style={{ width: "34%" }}>
+                          <td className={cn("border-r px-3 py-2.5 align-middle relative", emailTemplate === "clean_carmim" ? "border-white/20" : "border-[#D8D2C7] bg-white")} style={{ width: "34%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
-                              <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
-                                <Truck size={12} className="text-[#B8860B] shrink-0" />
+                              <span className={cn("flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] select-none", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#57534E]")}>
+                                <Truck size={12} className={cn("shrink-0", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#B8860B]")} />
                                 <span>TRANSPORTADORA</span>
                               </span>
                               <div className="relative flex items-center justify-center w-full">
                                 <select
                                   value={transportadora}
                                   onChange={(e) => handleTableTranspChange(e.target.value)}
-                                  className="w-full text-center [text-align-last:center] font-medium uppercase bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-5 py-0.5 text-[13.5px] cursor-pointer text-[#0F172A] transition-all duration-150 tracking-[0.03em] appearance-none"
+                                  className={cn(
+                                    "w-full text-center [text-align-last:center] font-medium uppercase bg-transparent border-none outline-none rounded px-5 py-0.5 text-[13.5px] cursor-pointer transition-all duration-150 tracking-[0.03em] appearance-none",
+                                    emailTemplate === "clean_carmim"
+                                      ? "text-white hover:bg-white/10 focus:bg-[#2C0508] focus:ring-1 focus:ring-[#D4AF37]"
+                                      : "text-[#0F172A] hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                                  )}
                                 >
-                                  <option value="">GTMINAS</option>
+                                  <option value="" className="text-[#1A1D20]">GTMINAS</option>
                                   {sortedTransportadoras.map((t, index) => (
                                     <option key={`transp-clean-${index}-${t}`} value={t} className="text-[#1A1D20] uppercase text-xs font-semibold">
                                       {t}
                                     </option>
                                   ))}
                                 </select>
-                                <ChevronDown size={13} className="text-[#78716C] absolute right-1.5 pointer-events-none" />
+                                <ChevronDown size={13} className={cn("absolute right-1.5 pointer-events-none", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#78716C]")} />
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 bg-white align-middle text-center" style={{ width: "33%" }}>
+                          <td className={cn("px-3 py-2.5 align-middle text-center", emailTemplate !== "clean_carmim" && "bg-white")} style={{ width: "33%" }}>
                             <div className="flex flex-col items-center justify-center gap-1">
-                              <span className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#57534E] select-none">
-                                <MapPin size={12} className="text-[#B8860B] shrink-0" />
+                              <span className={cn("flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] select-none", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#57534E]")}>
+                                <MapPin size={12} className={cn("shrink-0", emailTemplate === "clean_carmim" ? "text-[#F3D37A]" : "text-[#B8860B]")} />
                                 <span>ROTA</span>
                               </span>
                               <input
@@ -4840,7 +4988,12 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                 value={rota1}
                                 onChange={(e) => setRota1(e.target.value)}
                                 spellCheck={false}
-                                className="w-full text-center font-medium uppercase bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-1.5 py-0.5 text-[13.5px] text-[#0F172A] transition-all duration-150 tracking-[0.03em]"
+                                className={cn(
+                                  "w-full text-center font-medium uppercase bg-transparent border-none outline-none rounded px-1.5 py-0.5 text-[13.5px] transition-all duration-150 tracking-[0.03em]",
+                                  emailTemplate === "clean_carmim"
+                                    ? "text-white placeholder:text-white/60 hover:bg-white/10 focus:bg-[#2C0508] focus:ring-1 focus:ring-[#D4AF37]"
+                                    : "text-[#0F172A] hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059]"
+                                )}
                                 placeholder="SANTA LUZIA/MG x GUARULHOS/SP;"
                               />
                             </div>
@@ -4857,7 +5010,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                     "w-full rounded-2xl overflow-hidden tabular-nums",
                     emailTemplate === "clean"
                       ? "mb-4 bg-white border border-[#E6E2DA] shadow-xs"
-                      : emailTemplate === "carmim"
+                      : emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                         ? "mb-3.5 bg-white border border-[#C5A059] shadow-[0_8px_24px_rgba(92,15,24,0.14)]"
                         : "mb-3 bg-[#121417] border border-[#C5A059] shadow-[0_12px_30px_rgba(0,0,0,0.4)]"
                   )}
@@ -4869,7 +5022,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   }}
                 >
                   {/* BLOCO SUPERIOR (GRAFITE OU CARMIM): NF, TRANSPORTADORA, VALOR/EMPRESA */}
-                  {emailTemplate !== "clean" && (
+                  {!isCleanLayout && (
                     <div
                       className="grid grid-cols-1 md:grid-cols-12 gap-0 border-b border-[#C5A059]"
                       style={{
@@ -5058,14 +5211,14 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             "border-b text-center uppercase text-[11.5px] tracking-[0.06em] h-[42px]",
                             emailTemplate === "clean"
                               ? "bg-[#F4F2ED] text-[#1C1917] border-[#E6E2DA] font-bold"
-                              : emailTemplate === "carmim"
-                                ? "text-white border-b-2 border-[#A31521] font-semibold"
+                              : emailTemplate === "carmim" || emailTemplate === "clean_carmim"
+                                ? "text-white border-b-2 border-[#A31521] font-bold"
                                 : "text-white border-[#C5A059] shadow-xs font-semibold"
                           )}
                           style={
                             emailTemplate === "clean"
                               ? undefined
-                              : emailTemplate === "carmim"
+                              : emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                                 ? { background: "linear-gradient(180deg, #212428 0%, #141618 100%)" }
                                 : { background: "linear-gradient(180deg, #22262B 0%, #181A1D 100%)" }
                           }
@@ -5081,7 +5234,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   "p-1.5 align-middle text-center uppercase relative group/col select-none border-r",
                                   emailTemplate === "clean"
                                     ? "border-[#D8D2C7]"
-                                    : emailTemplate === "carmim"
+                                    : emailTemplate === "carmim" || emailTemplate === "clean_carmim"
                                       ? "border-[#4A505A]"
                                       : "border-[#C5A059]/60",
                                   idx === table1ColumnOrder.length - 1 && "border-r-0"
@@ -5101,7 +5254,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                   <span
                                     className={cn(
                                       "truncate flex-1 text-center flex items-center justify-center gap-1.5 text-[11.5px] tracking-[0.06em]",
-                                      emailTemplate === "clean" ? "text-[#1C1917] font-bold" : "text-white font-semibold"
+                                      emailTemplate === "clean" ? "text-[#1C1917] font-bold" : emailTemplate === "clean_carmim" ? "text-white font-bold" : "text-white font-semibold"
                                     )}
                                   >
                                     {colKey === 'motorista' && <User size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
@@ -5112,7 +5265,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                     {colKey === 'uma' && <FileText size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
                                     {colKey === 'destino' && <MapPin size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
                                     {colKey === 'data' && <Calendar size={13} className={cn(iconColor, "shrink-0 inline-block")} />}
-                                    <span className={cn("tracking-[0.06em]", emailTemplate === "clean" ? "font-bold" : "font-semibold")}>{col.label}</span>
+                                    <span className={cn("tracking-[0.06em]", isCleanLayout ? "font-bold" : "font-semibold")}>{col.label}</span>
                                   </span>
                                   <div className="flex items-center gap-0.5 opacity-0 group-hover/col:opacity-100 hover:opacity-100 transition-opacity">
                                     <button
@@ -5149,11 +5302,11 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       </thead>
                       <tbody>
                         {/* Rows of data with reordered columns */}
-                        <tr className={cn("border-b text-center text-[12.5px] h-[42px] bg-white", emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]")}>
+                        <tr className={cn("border-b text-center text-[12.5px] h-[42px] bg-white", emailTemplate === "carmim" || emailTemplate === "clean_carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]")}>
                           {table1ColumnOrder.map((colKey) => {
-                            const cellColBorder = emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
-                            const cellFontWeight = emailTemplate === "clean" ? "font-normal" : "font-semibold";
-                            const iscaFontWeight = emailTemplate === "clean" ? "font-medium" : "font-semibold";
+                            const cellColBorder = emailTemplate === "carmim" || emailTemplate === "clean_carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
+                            const cellFontWeight = isCleanLayout ? "font-normal" : "font-semibold";
+                            const iscaFontWeight = isCleanLayout ? "font-medium" : "font-semibold";
                             switch (colKey) {
                               case 'motorista':
                                 return (
@@ -5275,11 +5428,11 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
 
                         {/* Second row of sub-items (Carreta 2, Isca 2, Prod 2, UMA 2) */}
                         {numCarretas === 2 && (
-                          <tr className={cn("border-b text-center text-[12.5px] h-[42px] bg-[#FBF8F1]", emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]")}>
+                          <tr className={cn("border-b text-center text-[12.5px] h-[42px]", emailTemplate === "clean_carmim" ? "bg-[#FAF6EE] border-[#C2CBD6]" : emailTemplate === "carmim" ? "bg-[#FBF8F1] border-[#C2CBD6]" : emailTemplate === "clean" ? "bg-[#FBF8F1] border-[#D8D2C7]" : "bg-[#FBF8F1] border-[#D6C29B]")}>
                             {table1ColumnOrder.map((colKey) => {
-                              const cellColBorder = emailTemplate === "carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
-                              const cellFontWeight = emailTemplate === "clean" ? "font-normal" : "font-semibold";
-                              const iscaFontWeight = emailTemplate === "clean" ? "font-medium" : "font-semibold";
+                              const cellColBorder = emailTemplate === "carmim" || emailTemplate === "clean_carmim" ? "border-[#C2CBD6]" : emailTemplate === "clean" ? "border-[#D8D2C7]" : "border-[#D6C29B]";
+                              const cellFontWeight = isCleanLayout ? "font-normal" : "font-semibold";
+                              const iscaFontWeight = isCleanLayout ? "font-medium" : "font-semibold";
                               switch (colKey) {
                                 case 'carretas':
                                   return (
@@ -5783,10 +5936,15 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   </div>
                 )}
 
-                {/* CLEAN BRANCO: PARAMETRIZAÇÃO DAS ISCAS NO PADRÃO BRANCO UNIFICADO */}
-                {emailTemplate === "clean" && (
+                {/* CLEAN BRANCO / CLEAN CARMIM & DOURADO: PARAMETRIZAÇÃO DAS ISCAS NO PADRÃO UNIFICADO */}
+                {isCleanLayout && (
                   <div
-                    className="w-full rounded-2xl border border-[#E6E2DA] bg-white overflow-hidden shadow-xs mb-4 tabular-nums"
+                    className={cn(
+                      "w-full rounded-2xl bg-white overflow-hidden mb-4 tabular-nums",
+                      emailTemplate === "clean_carmim"
+                        ? "border border-[#C5A059] shadow-[0_8px_24px_rgba(92,15,24,0.14)]"
+                        : "border border-[#E6E2DA] shadow-xs"
+                    )}
                     style={{
                       fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                       WebkitFontSmoothing: 'antialiased',
@@ -5794,14 +5952,30 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                       textRendering: 'geometricPrecision'
                     }}
                   >
-                    <div className="flex items-center gap-2.5 px-4 py-2.5 border-b border-[#D8D2C7] bg-white">
-                      <div className="w-6 h-6 rounded-lg bg-[#8E101A] text-white flex items-center justify-center shadow-xs font-medium text-[11px] shrink-0">
+                    <div
+                      className={cn(
+                        "flex items-center gap-2.5 px-4 py-2.5 border-b",
+                        emailTemplate === "clean_carmim"
+                          ? "border-[#141618]"
+                          : "border-[#D8D2C7] bg-white"
+                      )}
+                      style={emailTemplate === "clean_carmim" ? { background: "linear-gradient(90deg, #740A13 0%, #9E1420 50%, #6A0811 100%)" } : undefined}
+                    >
+                      <div className={cn(
+                        "w-6 h-6 flex items-center justify-center shadow-xs font-medium text-[11px] shrink-0",
+                        emailTemplate === "clean_carmim"
+                          ? "rounded-full bg-[#1A1D20] border border-[#E5C27A] text-[#F3D37A]"
+                          : "rounded-lg bg-[#8E101A] text-white"
+                      )}>
                         ◎
                       </div>
-                      <span className="font-bold text-[11.5px] tracking-[0.06em] uppercase text-[#1C1917] shrink-0">
+                      <span className={cn(
+                        "font-bold text-[11.5px] tracking-[0.06em] uppercase shrink-0",
+                        emailTemplate === "clean_carmim" ? "text-white" : "text-[#1C1917]"
+                      )}>
                         PARAMETRIZAÇÃO DAS ISCAS
                       </span>
-                      <div className="flex-1 h-[1.5px] bg-[#C5A059]/60" />
+                      <div className={cn("flex-1 h-[1.5px]", emailTemplate === "clean_carmim" ? "bg-[#D4AF37]/75" : "bg-[#C5A059]/60")} />
                     </div>
 
                     <div className="w-full overflow-x-auto scrollbar-thin scrollbar-thumb-[#C5A059]/40">
@@ -5816,16 +5990,20 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                             const resolvedAddr = rowItem.endereco || (!pastePlanilha.trim() ? "O site das iscas está temporariamente fora do ar." : "");
                             const isOffline = resolvedAddr.includes("temporariamente fora do ar");
                             const hasBottomBorder = rowIndex < allRows.length - 1;
+                            const isCarmimAltRow = emailTemplate === "clean_carmim" && allRows.length === 2 && rowIndex === 0;
+                            const cellBorderCls = emailTemplate === "clean_carmim" ? "border-[#C2CBD6]" : "border-[#D8D2C7]";
+                            const rowBgCls = isCarmimAltRow ? "bg-[#FAF6EE]" : "bg-white";
                             return (
-                              <tr key={`clean-isca-${rowItem.id}`} className={cn("bg-white text-center", hasBottomBorder && "border-b border-[#D8D2C7]")}>
+                              <tr key={`clean-isca-${rowItem.id}`} className={cn("text-center", rowBgCls, hasBottomBorder && cn("border-b", cellBorderCls))}>
                                 {table2ColumnOrder.map((colKey, idx) => {
                                   const w = table2ColumnWidths[colKey] || TABLE2_COLS[colKey]?.defaultWidth || 25;
                                   return (
                                     <td
                                       key={`clean-card-${rowItem.id}-${colKey}`}
                                       className={cn(
-                                        "px-3 py-3 bg-white align-middle group/col2",
-                                        idx < table2ColumnOrder.length - 1 && "border-r border-[#D8D2C7]"
+                                        "px-3 py-3 align-middle group/col2",
+                                        rowBgCls,
+                                        idx < table2ColumnOrder.length - 1 && cn("border-r", cellBorderCls)
                                       )}
                                       style={{ width: `${w}%` }}
                                     >
@@ -5844,7 +6022,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                         </div>
 
                                         {colKey === "isca" && (
-                                          <div className="font-medium uppercase text-[13px] text-[#B91C1C] tracking-[0.03em] tabular-nums">
+                                          <div className={cn("font-medium uppercase text-[13px] tracking-[0.03em] tabular-nums", emailTemplate === "clean_carmim" ? "text-[#D92332]" : "text-[#B91C1C]")}>
                                             {rowItem.code || "---"}
                                           </div>
                                         )}
@@ -5856,7 +6034,7 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                                             spellCheck={false}
                                             className={cn(
                                               "w-full text-center bg-transparent border-none outline-none hover:bg-[#FAF7F0] focus:bg-white focus:ring-1 focus:ring-[#C5A059] rounded px-1.5 py-0.5 text-[12px] uppercase resize-none font-normal leading-snug transition-all duration-150",
-                                              !pastePlanilha.trim() && !rowItem.endereco ? "text-[#B91C1C]" : "text-[#0F172A]"
+                                              !pastePlanilha.trim() && !rowItem.endereco ? (emailTemplate === "clean_carmim" ? "text-[#D92332]" : "text-[#B91C1C]") : "text-[#0F172A]"
                                             )}
                                             placeholder={`Endereço da Isca ${rowItem.id}...`}
                                           />
@@ -6284,8 +6462,8 @@ Desde já agradeço e ficamos no aguardo do retorno sobre as devoluções.
                   )}
                 </div>
 
-                {/* 7. GERENCIAMENTO DE RISCO (OCULTO AUTOMATICAMENTE QUANDO PREFIXO FOR 30D10000 OU NO CLEAN BRANCO) */}
-                {!isDescartavel && emailTemplate !== "clean" && (
+                {/* 7. GERENCIAMENTO DE RISCO (OCULTO AUTOMATICAMENTE QUANDO PREFIXO FOR 30D10000 OU NO CLEAN) */}
+                {!isDescartavel && !isCleanLayout && (
                   <div className={cn(
                     "mt-6 border p-4 rounded-2xl text-left shadow-xs",
                     emailTemplate === "carmim"
