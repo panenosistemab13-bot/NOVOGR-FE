@@ -1897,6 +1897,16 @@ export default function Controle({ onBack }: ControleProps) {
       if (!matchIsca) return;
       const iscaId = matchIsca[1];
 
+      // Validate iscaId: must look like an isca ID (e.g., starts with R, 30D, ISCA, or length >= 5)
+      const upperId = iscaId.toUpperCase();
+      const isValidIscaId = 
+        upperId.startsWith("R") || 
+        upperId.startsWith("30D") || 
+        upperId.startsWith("ISCA") || 
+        upperId.length >= 5;
+
+      if (!isValidIscaId) return;
+
       // Match DD/MM/YYYY HH:MM:SS or HH:MM
       const dateRegex =
         /(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}:\d{2})|(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2})/;
